@@ -20,6 +20,8 @@
       <a href="decision-trees.html">Decision Trees</a>
       <a href="regression.html">Regression</a>
       <a href="adaboost.html" class="active">AdaBoost</a>
+      <a href="gradient-boosting.html">GradientBoosting</a>
+      <a href="xgboost.html">XGBoost</a>
       <a href="conclusions.html">Conclusions</a>
     </div>
   </div>
@@ -229,11 +231,11 @@ print(confusion_matrix(y_test, final.predict(X_test), labels=["Low", "Medium", "
   one-twentieth as much and the ensemble would need many more than 300 rounds to catch up. Two limits on the
   tuning are worth stating: the winning learning rate is the largest value tried, and its best round (274)
   sits close to the 300-round cap, so a larger learning rate or more rounds might add a little more accuracy.</p>
-  <div class="placeholder">
-    <span class="tag">Add from the chart</span>
-    In the right-hand panel, compare training and validation accuracy: is there a gap, and does it widen as
-    rounds are added? Does the validation curve flatten before 274 rounds?
-  </div>
+  <p>Training and validation accuracy move almost together. At 10 rounds they are 0.530 and 0.532, at 100 rounds
+  0.559 and 0.555, and at the chosen 274 rounds 0.572 and 0.569, so the gap never exceeds half a point and there
+  is no sign of overfitting. The curve rises quickly at first (0.418 with one stump, 0.532 after ten) and then
+  slowly: from round 100 to round 274 validation accuracy gains only 1.4 points. It has not flattened completely,
+  since its highest value occurs at the last round tried.</p>
 
   <h3>Final accuracy and confusion matrix</h3>
   <p>With the chosen settings, AdaBoost was refit on the full training set and scored once on the 24,575
@@ -288,19 +290,21 @@ print(confusion_matrix(y_test, final.predict(X_test), labels=["Low", "Medium", "
   High-rated films the most heavily weighted rows, so the best "stump" was to lean toward High everywhere,
   which acts as an adjustment to the class balance of the vote. The first eight stumps also lean on the same few
   attributes that regression found most important: documentary and horror tags, runtime, and vote count.</p>
-  <div class="placeholder">
-    <span class="tag">Add from the chart</span>
-    Describe how alpha changes across all 274 rounds in the left panel (does it drift down, stay level, or
-    fluctuate?), and how the weighted error behaves in the right panel.
-  </div>
+  <p>Alpha falls steeply. The first ten stumps average a weight of 0.33, rounds 11 to 100 average 0.075, and
+  the last fifty average just 0.018 (the smallest is 0.002 and the largest 0.506). The weighted error rises in step,
+  from an average of 0.59 over the first ten rounds to 0.65 over rounds 11 to 100 and 0.66 over the last fifty,
+  approaching the 2/3 point at which a stump earns no weight at all (rank correlation with round number: −0.65 for
+  alpha and +0.65 for error). This is how boosting slows down: as the easy cases are fixed, the re-weighted problem
+  becomes harder, each new stump is barely better than chance among three classes, and its vote shrinks
+  toward zero. It explains why validation accuracy keeps creeping up while gaining less and less.</p>
   <img src="assets/ada-feature-importance.png" alt="Feature importances of the AdaBoost ensemble" style="max-width:560px;" onerror="this.style.display='none'">
   <p class="dim">The first eight stumps rely on four attributes (documentary tag, horror tag, runtime,
   vote count), the same four that had the largest effects in the linear and logistic regressions.</p>
-  <div class="placeholder">
-    <span class="tag">Add from the chart</span>
-    Name the top three features in the importance chart and say whether any feature appears that was not among
-    the four above.
-  </div>
+  <p>The three most important features are <strong>vote count (0.33), the documentary tag (0.26), and
+  runtime (0.09)</strong>, followed by the horror tag (0.09), number of regions (0.06), release year (0.04), the
+  action tag (0.04), and the drama tag (0.03). AdaBoost relies on vote count more heavily than the decision trees
+  do (Tree 3 ranked it third), and it draws on region count and release year, which the small trees ignore. Its
+  top features otherwise match those of the trees and regressions: documentary, horror, vote count, and runtime.</p>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
@@ -312,27 +316,17 @@ print(confusion_matrix(y_test, final.predict(X_test), labels=["Low", "Medium", "
   depth chosen on validation data scored 57.4%, a difference of 0.26 points (64 films) that is within noise. On
   this problem, sequentially re-weighting the hard cases bought no advantage over simply letting one tree grow to
   the right size.</p>
-  <p><strong>Four very different methods end up in the same place.</strong> On the same test films and three rating
-  tiers, logistic regression scored 0.570, the tuned decision tree 0.574, and AdaBoost 0.572, all within about
-  0.4 points of one another, while Naïve Bayes (0.504 to 0.531) trailed behind. A linear model, a set of
-  branching rules, and a boosted ensemble each find roughly the same ceiling. That convergence is strong
-  evidence that the remaining errors, about 43% of films, are not a matter of modeling skill but of information
-  that the 18 structural attributes simply do not contain. It also suggests that feature interactions add little
-  beyond what an additive model captures, since the more flexible methods did not pull ahead.</p>
+  <p><strong>Three quite different methods land in the same place, and the next two tabs show that this is not an absolute ceiling.</strong> On the same test films and three rating tiers, logistic regression scored 0.570, the tuned decision tree 0.574, and AdaBoost 0.572, all within about 0.4 points of one another, while Naïve Bayes (0.504 to 0.531) trailed behind. A linear model, a single set of branching rules, and an ensemble of one-question rules each find roughly the same level. The gradient boosting and XGBoost tabs then reach about 0.605 to 0.608 by combining many small trees that can each look at several features at once, which AdaBoost's single-question stumps cannot do. That pattern suggests part of the signal lies in combinations of attributes, for example that the meaning of a vote count or a runtime differs between a documentary and a horror film, and that an ensemble limited to one question at a time misses it. This is an inference, not a tested result.</p>
   <p><strong>The signal comes from a handful of attributes.</strong> The earliest stumps ask about the documentary
   tag, the horror tag, runtime, and vote count, matching the strongest coefficients in the regressions. Medium
   remains the hardest tier for every method (AdaBoost classified 48.9% of Medium films correctly), as expected
   for a class that sits between the extremes. Two cautions apply: the tuning grid's best learning rate and round
   count sat at the edge of the values tried, so slightly better settings may exist, and vote count is measured
   after release, so part of the signal reflects popularity rather than structure.</p>
-  <p><strong>For the project's topic,</strong> the practical reading is balanced. Structure alone can sort films
-  into rating tiers with roughly 57% accuracy, against 34% for guessing, and with serious tier reversals (a Low
-  film labeled High or the reverse) for under 10% of the Low and High films, which is useful for coarse screening. But no method tried so
-  far gets past that ceiling, so what drives the other part of audience ratings, namely content, craft, and
-  cultural moment, has to come from information beyond these attributes.</p>
+  <p><strong>For the project's topic,</strong> the practical reading is balanced. AdaBoost on its own sorts films into rating tiers with roughly 57% accuracy, against 34% for guessing, and with serious tier reversals (a Low film labeled High or the reverse) for under 10% of the Low and High films, which is useful for coarse screening and matches what the simpler methods found. It is not the most that structural facts can deliver: the methods that combine facts within each tree reach about 61%. Even then, close to four films in ten are misplaced, which points to content, craft, and cultural moment as the missing information.</p>
 </main>
 
-<footer>Updated September 2026 · Section 08 of 09</footer>
+<footer>Updated December 2026 · Section 08 of 11</footer>
 
 </body>
 </html>
