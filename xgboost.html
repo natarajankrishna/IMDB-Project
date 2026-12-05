@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Predicting IMDb Ratings — XGBoost</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="filmstrip-nav">
+  <div class="nav-inner">
+    <a href="index.html" class="nav-brand">IMDb Rating Study</a>
+    <div class="nav-tabs">
+      <a href="index.html">Introduction</a>
+      <a href="eda.html">DataPrep / EDA</a>
+      <a href="clustering.html">Clustering</a>
+      <a href="pca.html">PCA</a>
+      <a href="naive-bayes.html">Naïve Bayes</a>
+      <a href="decision-trees.html">Decision Trees</a>
+      <a href="regression.html">Regression</a>
+      <a href="adaboost.html">AdaBoost</a>
+      <a href="gradient-boosting.html">GradientBoosting</a>
+      <a href="xgboost.html" class="active">XGBoost</a>
+      <a href="conclusions.html">Conclusions</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wide">
+  <p class="eyebrow">Section 10</p>
+  <h1>XGBoost</h1>
+  <p class="subtitle">Gradient boosting with a built-in penalty for complexity and a validation set that
+  decides when to stop, followed by a head-to-head comparison of every supervised method on this site.</p>
+
+  <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
+
+  <!-- ============================================================ -->
+  <h2>(a) Overview</h2>
+
+  <p>XGBoost ("eXtreme Gradient Boosting") is a gradient boosting method engineered for accuracy, speed, and
+  resistance to overfitting. It builds the same kind of model as the previous tab, a running sum of small
+  trees, each fitted to the current errors, but changes how each tree is scored and grown. Three additions
+  matter most.</p>
+
+  <h3>1. A regularized objective</h3>
+  <p>Ordinary gradient boosting chooses trees only to reduce the training loss. XGBoost chooses them to reduce
+  the training loss <em>plus a penalty for complexity</em>:</p>
+  <pre><code>Objective  =  Σ loss(actual, predicted)   +   Σ over every tree of  [ γ · T   +   ½ · λ · Σ w² ]
+
+   T = number of leaves in the tree        w = the score (weight) each leaf adds to the prediction
+   γ (gamma)  = cost charged for every leaf
+   λ (lambda) = penalty on large leaf scores</code></pre>
+  <p>The <strong>γ · T</strong> term charges a fixed price for every leaf, so a split is worth making only if
+  it improves the objective by more than γ. Weak splits are pruned away. The <strong>½ λ Σ w²</strong> term
+  penalizes large leaf scores, which shrinks each leaf's contribution toward zero, and shrinks hardest the
+  leaves that rest on only a few rows. Together they keep individual trees small and modest, which is the
+  main reason XGBoost resists overfitting.</p>
+
+  <img src="assets/xgb-overview-objective.png" alt="The XGBoost objective: training loss plus a penalty on the number of leaves and on large leaf weights" onerror="this.style.display='none'">
+
+  <h3>2. Using the curvature of the loss</h3>
+  <p>Plain gradient boosting uses only the gradient <em>g</em> of the loss for each row. XGBoost also uses the
+  second derivative (the curvature, <em>h</em>), which tells it how confident to be about the size of a step.
+  For a leaf containing a set of rows, with G the sum of their gradients and H the sum of their curvatures,
+  the best leaf score and the value of a split follow directly from the objective:</p>
+  <pre><code>best leaf score      w* = − G / (H + λ)
+
+gain of a split      Gain = ½ [ G_L²/(H_L+λ) + G_R²/(H_R+λ) − (G_L+G_R)²/(H_L+H_R+λ) ]  −  γ</code></pre>
+  <p>A worked check, with λ = 1 and γ = 2. Candidate split A sends rows with (G, H) = (−8, 6) left and
+  (9, 7) right: its raw gain is ½ [64/7 + 81/8 − 1/14] = <strong>9.60</strong>, so after the penalty its net
+  gain is 7.60 and the split is kept. Candidate split E has (−0.8, 9) left and (0.9, 8) right: its raw gain is
+  only <strong>0.08</strong>, a net of −1.92, so it is pruned. For leaf scores, a leaf with G = −12 and
+  H = 10 would score 1.20 with no penalty but 0.80 with λ = 5 and 0.40 with λ = 20, while a thinly supported
+  leaf with G = −1.2 and H = 1 falls from 1.20 to 0.20 and 0.06. The penalty shrinks the small leaf far more.</p>
+
+  <img src="assets/xgb-overview-regularization.png" alt="Left: gamma prunes candidate splits whose gain is too small. Right: lambda shrinks leaf scores, most for leaves with little data" onerror="this.style.display='none'">
+
+  <h3>3. Early stopping</h3>
+  <p>XGBoost can watch a validation set while it trains. After every round it measures the validation loss, and
+  if the loss has not improved for a set number of rounds (here, 30) it stops and keeps the best round. This
+  removes the need to guess the number of trees in advance, saves time, and prevents the late rounds that
+  would only memorize the training films.</p>
+
+  <img src="assets/xgb-overview-early-stopping.png" alt="Training loss keeps falling while validation loss bottoms out; early stopping halts training after 30 rounds with no improvement" style="max-width:720px;" onerror="this.style.display='none'">
+  <p class="dim">Toy data. Training loss keeps falling, validation loss reaches its minimum and turns upward,
+  and early stopping halts training shortly after the minimum.</p>
+
+  <p>Beyond these three, XGBoost also supports row and column subsampling, handles missing values natively,
+  grows trees on binned feature values for speed (<code>tree_method="hist"</code>), and runs in parallel.</p>
+
+  <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
+
+  <!-- ============================================================ -->
+  <h2>(b) Data Prep</h2>
+
+  <h3>Labeled data</h3>
+  <p>Supervised learning needs <strong>labeled data</strong>: each film must carry the correct answer so the
+  model can learn from it and be scored on it. The label is the same rating tier used throughout the site
+  (<em>Low</em>, <em>Medium</em>, <em>High</em>, split at ratings of 5.40 and 6.50), and the rating itself is
+  never an input.</p>
+  <div class="placeholder" style="padding:8px;">
+    <img src="assets/labeled-data-sample.png" alt="Sample of the labeled dataset" onerror="this.parentElement.querySelector('.tag')?.remove(); this.insertAdjacentHTML('afterbegin', '<span class=&quot;tag&quot;>Missing — add assets/labeled-data-sample.png</span>')">
+  </div>
+  <p><strong>Link to the labeled data:</strong> <a href="data/labeled_data.csv" target="_blank">data/labeled_data.csv</a></p>
+
+  <h3>Turning categorical columns into numbers</h3>
+  <p>XGBoost accepts only numbers, so every categorical column had to be converted, in two places:</p>
+  <ul>
+    <li><strong>Input columns.</strong> The <code>genres</code> text (for example "Drama,Crime") was one-hot
+        encoded into twelve 0/1 columns, one per common genre, and the True/False franchise column became 1/0.
+        This leaves 18 numeric inputs: log vote count, runtime, release year, number of genres, number of
+        international regions, the franchise flag, and the twelve genre flags.</li>
+    <li><strong>The target.</strong> XGBoost's classifier needs integer class labels, so the text tiers were
+        coded as Low = 0, Medium = 1, High = 2.</li>
+  </ul>
+  <div class="placeholder" style="padding:8px;">
+    <img src="assets/ada-onehot-step.png" alt="Before and after one-hot encoding of the genre and franchise columns" onerror="this.parentElement.querySelector('.tag')?.remove(); this.insertAdjacentHTML('afterbegin', '<span class=&quot;tag&quot;>Missing — add assets/ada-onehot-step.png</span>')">
+  </div>
+  <div class="placeholder" style="padding:8px;">
+    <img src="assets/xgb-label-encoding.png" alt="The text rating tiers converted to integer codes" onerror="this.parentElement.querySelector('.tag')?.remove(); this.insertAdjacentHTML('afterbegin', '<span class=&quot;tag&quot;>Missing — add assets/xgb-label-encoding.png</span>')">
+  </div>
+
+  <h3>Training, validation, and testing sets</h3>
+  <p>The labeled films were split at random, stratified by tier, into a <strong>training set (98,297
+  films)</strong> and a <strong>testing set (24,575 films)</strong>, the same split used for every method on
+  this site. They are <strong>disjoint</strong>, and they must be: the testing films are a stand-in for films
+  the model will meet in the future, so they can play no part in building it. Early stopping adds a third
+  group. The training set was divided once more into an <strong>inner-training set</strong> (78,637 films)
+  that grows the trees and a <strong>validation set</strong> (19,660 films) that decides when to stop and which
+  settings to keep. The validation set is used for tuning and early stopping only, and the testing set is
+  scored once, at the end.</p>
+  <div class="placeholder" style="padding:8px;">
+    <img src="assets/train-set-sample.png" alt="Sample of the training set" onerror="this.parentElement.querySelector('.tag')?.remove(); this.insertAdjacentHTML('afterbegin', '<span class=&quot;tag&quot;>Missing — add assets/train-set-sample.png</span>')">
+  </div>
+  <div class="placeholder" style="padding:8px;">
+    <img src="assets/test-set-sample.png" alt="Sample of the testing set" onerror="this.parentElement.querySelector('.tag')?.remove(); this.insertAdjacentHTML('afterbegin', '<span class=&quot;tag&quot;>Missing — add assets/test-set-sample.png</span>')">
+  </div>
+  <p><strong>Links:</strong>
+  <a href="data/train_set.csv" target="_blank">data/train_set.csv</a> ·
+  <a href="data/test_set.csv" target="_blank">data/test_set.csv</a></p>
+
+  <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
+
+  <!-- ============================================================ -->
+  <h2>(c) Code</h2>
+  <p>Python with the <code>xgboost</code> package. Full script:
+  <a href="scripts/xgboost_model.py" target="_blank">scripts/xgboost_model.py</a></p>
+
+  <pre><code>from xgboost import XGBClassifier
+
+CODE = {"Low": 0, "Medium": 1, "High": 2}                  # XGBoost needs integer class labels
+y_inner, y_val = y_inner_train.map(CODE), y_val.map(CODE)
+
+model = XGBClassifier(objective="multi:softprob", n_estimators=1000, learning_rate=0.1, max_depth=5,
+                      reg_lambda=1.0, gamma=0.0, tree_method="hist",
+                      eval_metric=["merror", "mlogloss"],    # early stopping uses the LAST metric listed
+                      early_stopping_rounds=30, random_state=42)
+
+# the validation set decides when to stop; training halts 30 rounds after the best validation loss
+model.fit(X_inner_train, y_inner, eval_set=[(X_inner_train, y_inner), (X_val, y_val)], verbose=False)
+best_rounds = model.best_iteration + 1
+
+# refit on the full training set with the chosen number of rounds, then score on the testing set once
+final = XGBClassifier(objective="multi:softprob", n_estimators=best_rounds, learning_rate=0.1,
+                      max_depth=5, tree_method="hist", random_state=42).fit(X_train, y_train.map(CODE))
+accuracy = (final.predict(X_test) == y_test.map(CODE)).mean()
+</code></pre>
+
+  <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
+
+  <!-- ============================================================ -->
+  <h2>(d) Results</h2>
+
+  <h3>Tuning four settings</h3>
+  <p>Two grids were searched, each fit using early stopping on the validation set. The first varied the
+  <strong>learning rate</strong> (0.05, 0.1, 0.3) and the <strong>maximum tree depth</strong> (3, 5, 7). The
+  second took the best of those and varied the two regularization penalties: <strong>λ</strong> (0, 1, 10,
+  50) and <strong>γ</strong> (0, 0.5, 2).</p>
+  <img src="assets/xgb-tuning-heatmaps.png" alt="Validation accuracy for each learning rate and depth, and for each pair of regularization penalties" onerror="this.style.display='none'">
+  <img src="assets/xgb-validation-curves.png" alt="Validation accuracy as rounds are added, and training versus validation loss with early stopping" onerror="this.style.display='none'">
+  <p>The validation set chose a <strong>learning rate of 0.3, depth 7, λ = 0, γ = 2, and 73 rounds</strong>
+  (validation accuracy 0.6073); early stopping halted training about 30 rounds after that best round. In the first
+  grid, all nine combinations of learning rate and depth fall between 0.6024 and 0.6061, a spread of only 0.4 points.
+  The learning rate set how long training ran: with a rate of 0.05 and depth 3 the model was still improving at the
+  1,000-round limit, and with a rate of 0.1 it needed 909 rounds, while with a rate of 0.3 the best round came after as few as 49 to 89 rounds (at depths 7 and 5).</p>
+  <p>The second grid shows what the penalties do. <strong>γ controls complexity</strong>: with λ = 0, raising γ from 0
+  to 2 cut the total number of leaves across all trees from 21,115 to 5,341 (75% fewer) while validation accuracy
+  stayed level (0.6054 to 0.6073). At γ = 2 the leaf totals ranged from 3,762 to 5,341, against 20,463 to 27,278 at
+  γ = 0. λ on its own did not reduce the leaf count (it rose, to 27,278 at λ = 50), apparently because the shrunken leaf scores let training run for more rounds (73 instead of 47). All twelve penalty combinations lie between 0.6027 and 0.6073, a span smaller than the roughly 0.35-point
+  sampling noise of the validation set, so the penalties bought a much simpler model and not a measurably more
+  accurate one.</p>
+
+  <h3>Final accuracy, confusion matrix, and feature importance</h3>
+  <table>
+    <thead><tr><th>Measure (testing set, 24,575 films)</th><th class="num">XGBoost</th></tr></thead>
+    <tbody>
+      <tr><td>Test accuracy (73 rounds, learning rate 0.3, depth 7, λ = 0, γ = 2)</td><td class="num"><strong>0.605</strong></td></tr>
+      <tr><td>Baseline accuracy (always guess the most common tier)</td><td class="num">0.343</td></tr>
+    </tbody>
+  </table>
+  <img src="assets/xgb-confusion-matrix.png" alt="Confusion matrix for XGBoost" style="max-width:520px;" onerror="this.style.display='none'">
+  <img src="assets/xgb-feature-importance.png" alt="The ten most important features in the XGBoost model" style="max-width:600px;" onerror="this.style.display='none'">
+  <p>XGBoost classified <strong>60.5%</strong> of the testing films correctly (0.6049), 26.2 points above the 34.3%
+  baseline. It identified 67.9% of Low films, 49.9% of Medium films, and 63.6% of High films, and made the most serious
+  mistake (Low called High or the reverse) for 8.6% of those films: 7.8% of Low films were called High and 9.5% of High
+  films were called Low. Medium is again the hardest tier.</p>
+  <p>In the importance chart (which measures how much each feature improved the objective), the <strong>documentary
+  tag (0.45) and horror tag (0.23)</strong> dominate, together about 69% of the total. They are followed by the drama
+  tag (0.08), the action and thriller tags (0.03 each), runtime (0.03), and vote count (0.02). The ranking of vote count
+  differs across methods: first in AdaBoost, third in the best decision tree, and seventh here, which shows that an
+  importance score depends on how a method uses a feature, and that vote count carries information shared with
+  genre and regional reach. The same handful of features (the documentary and horror tags, runtime, and vote count) lead in every method.</p>
+
+  <h3>Every supervised method on the same test films</h3>
+  <p>All six methods were scored on exactly the same 24,575 testing films, using the three rating tiers. Each
+  method used its best settings as chosen on validation data. "Low/High reversals" is the share of Low and High
+  films that were placed in the opposite tier, the most serious kind of mistake.</p>
+  <table>
+    <thead>
+      <tr><th>Method</th><th class="num">Test accuracy</th><th class="num">Low found</th><th class="num">Medium found</th>
+          <th class="num">High found</th><th class="num">Low/High reversals</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Baseline: always guess the most common tier</td><td class="num">0.343</td><td class="num">n/a</td><td class="num">n/a</td><td class="num">n/a</td><td class="num">n/a</td></tr>
+      <tr><td>Gradient boosting</td><td class="num"><strong>0.608</strong></td><td class="num">67.7%</td><td class="num">50.4%</td><td class="num">64.1%</td><td class="num">8.5%</td></tr>
+      <tr><td>XGBoost</td><td class="num"><strong>0.605</strong></td><td class="num">67.9%</td><td class="num">49.9%</td><td class="num">63.6%</td><td class="num">8.6%</td></tr>
+      <tr><td>Decision tree (depth 10, tuned on validation)</td><td class="num">0.574</td><td class="num">68.6%</td><td class="num">45.0%</td><td class="num">58.5%</td><td class="num">10.0%</td></tr>
+      <tr><td>AdaBoost (274 stumps)</td><td class="num">0.572</td><td class="num">64.5%</td><td class="num">48.9%</td><td class="num">58.0%</td><td class="num">9.7%</td></tr>
+      <tr><td>Logistic regression (3 tiers)</td><td class="num">0.570</td><td class="num">64.5%</td><td class="num">45.3%</td><td class="num">61.2%</td><td class="num">10.3%</td></tr>
+      <tr><td>Naïve Bayes (best of 3 variants: Gaussian)</td><td class="num">0.531</td><td class="num">64.3%</td><td class="num">30.0%</td><td class="num">65.2%</td><td class="num">15.9%</td></tr>
+    </tbody>
+  </table>
+  <p class="dim">Rows are sorted by accuracy. "Found" columns give the share of films in that tier that were placed in it (recall).</p>
+  <img src="assets/xgb-all-models-comparison.png" alt="Test accuracy of every supervised method on the same test films" style="max-width:760px;" onerror="this.style.display='none'">
+  <p><strong>Gradient boosting did best (0.608), with XGBoost a close second (0.605).</strong> The 0.28-point gap
+  between them is smaller than the roughly 0.3-point noise level of a test set this size, so they are effectively tied.
+  Both are about 3.3 points ahead of the next method (the tuned decision tree, 0.574), 26.4 points ahead of the
+  baseline, and 7.7 points ahead of the weakest method, Naïve Bayes. The methods fall into three groups: the two
+  boosted-tree methods at about 0.605 to 0.608; the decision tree, AdaBoost, and logistic regression bunched within
+  0.4 points of one another at 0.570 to 0.574; and Naïve Bayes at 0.531. The boosted trees also made the fewest serious
+  Low-for-High reversals (8.5% and 8.6%, against 9.7% to 15.9%) and were the best at recognizing the hard Medium tier
+  (about 50%, against 30% to 49%).</p>
+
+  <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
+
+  <!-- ============================================================ -->
+  <h2>(e) Conclusions</h2>
+  <p><strong>XGBoost's extra features bought efficiency, not accuracy.</strong> Its test accuracy (60.5%) is
+  statistically tied with plain gradient boosting (60.8%). What the penalties and early stopping delivered was a
+  far simpler model: a leaf penalty of γ = 2 cut the total number of leaves by about 75% with no loss of validation
+  accuracy, and early stopping found the right number of rounds (73) on its own, in seconds, without guessing.</p>
+  <p><strong>The comparison across all six methods tells a consistent story.</strong> Accuracy climbs in steps:
+  from 34% for guessing, to 53% for the method that treats each fact as separate evidence, to 57% for the linear
+  method, the single tuned tree, and AdaBoost, and to about 61% for the two methods that combine many moderately deep
+  trees. Beyond that point, further refinement did very little: the tuning grids for both boosted methods are nearly
+  flat (XGBoost's nine learning-rate and depth settings all fall within 0.4 points of each other, and gradient boosting's within about 2 points, most of that from trees that were too shallow), and two different
+  implementations, tuned separately, landed within 0.3 points of each other. That suggests roughly 61% is close to what
+  these 18 facts can deliver.</p>
+  <p><strong>For the project's topic,</strong> structural facts can place a film in the correct rating tier about six
+  times in ten, against one in three by chance, led overwhelmingly by genre (documentary and horror tags carry about
+  69% of the model's importance), with runtime, vote count, and drama, action, and thriller tags playing smaller
+  roles. About four films in ten are still misplaced, and half of the middle-tier films, which points to the story,
+  performances, and cultural moment, none of which appear in these facts, as the missing ingredients.</p>
+</main>
+
+<footer>Updated December 2026 · Section 10 of 11</footer>
+
+</body>
+</html>

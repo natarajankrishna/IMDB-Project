@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Predicting IMDb Ratings — GradientBoosting</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="filmstrip-nav">
+  <div class="nav-inner">
+    <a href="index.html" class="nav-brand">IMDb Rating Study</a>
+    <div class="nav-tabs">
+      <a href="index.html">Introduction</a>
+      <a href="eda.html">DataPrep / EDA</a>
+      <a href="clustering.html">Clustering</a>
+      <a href="pca.html">PCA</a>
+      <a href="naive-bayes.html">Naïve Bayes</a>
+      <a href="decision-trees.html">Decision Trees</a>
+      <a href="regression.html">Regression</a>
+      <a href="adaboost.html">AdaBoost</a>
+      <a href="gradient-boosting.html" class="active">GradientBoosting</a>
+      <a href="xgboost.html">XGBoost</a>
+      <a href="conclusions.html">Conclusions</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wide">
+  <p class="eyebrow">Section 09</p>
+  <h1>Gradient Boosting</h1>
+  <p class="subtitle">Building a prediction as a running sum of small trees, each one fitted to the direction
+  in which the current prediction should move.</p>
+
+  <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
+
+  <!-- ============================================================ -->
+  <h2>(a) Overview</h2>
+
+  <p>Gradient boosting builds one strong prediction by adding together many small decision trees, one at a
+  time. Like AdaBoost on the previous tab, it is a <em>boosting</em> method: the trees are built in sequence,
+  and each is meant to correct what the earlier ones got wrong. The difference lies in how a new tree is told
+  what to fix. AdaBoost raises the weight of rows that were misclassified. Gradient boosting instead asks, for
+  every row, <em>in which direction, and by how much, should the current prediction move to reduce the error
+  fastest?</em> and fits the next tree to that answer.</p>
+
+  <h3>The running sum</h3>
+  <ol style="padding-left:22px;">
+    <li><strong>Start simple.</strong> Begin with a constant prediction: the average rating when predicting a
+        number, or the overall share of each tier when predicting a class.</li>
+    <li><strong>Measure the error</strong> with a <em>loss function</em>: squared error for numeric targets, log
+        loss for classes.</li>
+    <li><strong>Compute the negative gradient</strong> of the loss for every row: the direction and size of the
+        move that would reduce that row's loss the most.</li>
+    <li><strong>Fit a small tree</strong> (typically 2 to 5 levels deep) to those values. Each leaf holds the
+        average correction for the rows that land in it.</li>
+    <li><strong>Add the tree</strong> to the running sum, shrunk by the <em>learning rate</em> ν:
+        <code>new prediction = old prediction + ν × tree</code>.</li>
+    <li><strong>Repeat</strong> for a chosen number of trees. The final prediction is
+        <code>F(x) = F₀ + ν·h₁(x) + ν·h₂(x) + … + ν·h_M(x)</code>.</li>
+  </ol>
+  <p>With three rating tiers the process keeps three running scores, one per tier, builds one tree per tier
+  in each round, and converts the three scores into probabilities; the tier with the highest probability is
+  the prediction.</p>
+
+  <img src="assets/gb-overview-running-sum.png" alt="A prediction improving as small trees are added one by one" onerror="this.style.display='none'">
+  <p class="dim">Toy data. The gold curve is the running sum after 0, 1, 5, and 50 small trees. Early trees
+  capture the broad pattern; by 50 trees the curve has started to chase individual noisy points.</p>
+
+  <h3>Why each tree is fitted to the negative gradient</h3>
+  <p>A loss function is a landscape of error: the gradient points uphill and the negative gradient points
+  downhill, toward lower error. Ordinary gradient descent walks downhill by adjusting a model's parameters.
+  Gradient boosting walks downhill in the space of <em>predictions</em>: it needs each row's prediction to move
+  in the direction of the negative gradient, but a tree cannot be told to adjust a single row, so a small tree
+  is fitted to those negative-gradient values and its output is used as the step. Because only the gradient is
+  needed, the same recipe works with any differentiable loss.</p>
+  <p>For the most familiar loss, squared error <code>L = ½ (y − F)²</code>, the negative gradient is exactly
+  <code>y − F</code>, the ordinary <strong>residual</strong>: actual minus predicted. Each tree is therefore a
+  small model of the current mistakes. For classification with log loss, the negative gradient for a tier is
+  <code>y − p</code>: the actual outcome (1 if the film is in that tier, else 0) minus the predicted
+  probability of that tier.</p>
+
+  <img src="assets/gb-overview-residuals.png" alt="One round of gradient boosting: find residuals, fit a small tree, add a small step" onerror="this.style.display='none'">
+
+  <h3>A worked example</h3>
+  <p>Four films with actual ratings 5.0, 6.2, 6.8, and 8.0, depth-1 trees, and a learning rate of 0.5. The
+  starting prediction is the average, 6.5. Tree 1 splits the films into the first two (average residual −0.9)
+  and the last two (+0.9). Tree 2 then separates film 1 (residual −1.05) from the other three (average +0.35).
+  Each tree's output is multiplied by the learning rate before it is added.</p>
+  <table>
+    <thead>
+      <tr><th>Film</th><th class="num">Actual</th><th class="num">Start (average)</th><th class="num">Residual</th>
+          <th class="num">After tree 1</th><th class="num">Residual</th><th class="num">After tree 2</th><th class="num">Residual</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td class="num">5.0</td><td class="num">6.50</td><td class="num">−1.50</td><td class="num">6.050</td><td class="num">−1.050</td><td class="num">5.525</td><td class="num">−0.525</td></tr>
+      <tr><td>2</td><td class="num">6.2</td><td class="num">6.50</td><td class="num">−0.30</td><td class="num">6.050</td><td class="num">+0.150</td><td class="num">6.225</td><td class="num">−0.025</td></tr>
+      <tr><td>3</td><td class="num">6.8</td><td class="num">6.50</td><td class="num">+0.30</td><td class="num">6.950</td><td class="num">−0.150</td><td class="num">7.125</td><td class="num">−0.325</td></tr>
+      <tr><td>4</td><td class="num">8.0</td><td class="num">6.50</td><td class="num">+1.50</td><td class="num">6.950</td><td class="num">+1.050</td><td class="num">7.125</td><td class="num">+0.875</td></tr>
+      <tr><td><strong>Sum of squared errors</strong></td><td></td><td></td><td class="num"><strong>4.680</strong></td><td></td><td class="num"><strong>2.250</strong></td><td></td><td class="num"><strong>1.148</strong></td></tr>
+    </tbody>
+  </table>
+  <p>Each added tree shrinks the total squared error, from 4.68 to 2.25 to 1.15, without any single tree
+  having to be accurate on its own.</p>
+
+  <h3>The learning rate, and why too many trees overfit</h3>
+  <p>The <strong>learning rate</strong> scales every tree before it joins the sum. At 0.1, each tree moves the
+  prediction only a tenth of the way toward its suggestion. Small steps need more trees to reach the same fit
+  but are less likely to overshoot or lock onto the quirks of a single tree, so a small learning rate with
+  many trees usually generalizes better than a large one with few.</p>
+  <p>The <strong>number of trees</strong> has to be limited because each new tree reduces the error on the
+  training data, and with enough trees the training error can approach zero. Past a point the new trees are
+  fitting noise rather than pattern, so error on new data stops falling and then rises: the model has
+  memorized its training films. The usual remedies are to watch error on a separate validation set and stop
+  at its lowest point, to use a small learning rate, to keep the trees shallow, and to require a minimum number
+  of films per leaf.</p>
+
+  <img src="assets/gb-overview-overfitting.png" alt="Training error keeps falling while error on new data turns upward; smaller learning rates need more trees" onerror="this.style.display='none'">
+
+  <table>
+    <thead><tr><th></th><th>AdaBoost</th><th>Gradient boosting</th></tr></thead>
+    <tbody>
+      <tr><td>How the next tree learns what to fix</td><td>Raises the weight of rows the last stump got wrong</td><td>Fits the negative gradient of the loss (residuals, for squared error)</td></tr>
+      <tr><td>Typical building block</td><td>Stumps (one split)</td><td>Small trees (2 to 5 levels)</td></tr>
+      <tr><td>Each tree's contribution</td><td>Weight α, from its weighted error</td><td>Fixed shrinkage by the learning rate</td></tr>
+      <tr><td>Loss it works with</td><td>An exponential loss (fixed)</td><td>Any differentiable loss</td></tr>
+    </tbody>
+  </table>
+
+  <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
+
+  <!-- ============================================================ -->
+  <h2>(b) Data Prep</h2>
+
+  <h3>Labeled data</h3>
+  <p>Supervised learning needs <strong>labeled data</strong>: every film comes with the correct answer so the
+  model can learn from it and be scored against it. The label is the rating tier used throughout Parts 3 and 4:
+  <em>Low</em> (rating up to 5.40), <em>Medium</em> (above 5.40 up to 6.50), or <em>High</em> (above 6.50), so
+  gradient boosting can be compared directly with the other methods. The rating itself is not an input.</p>
+  <div class="placeholder" style="padding:8px;">
+    <img src="assets/labeled-data-sample.png" alt="Sample of the labeled dataset" onerror="this.parentElement.querySelector('.tag')?.remove(); this.insertAdjacentHTML('afterbegin', '<span class=&quot;tag&quot;>Missing — add assets/labeled-data-sample.png</span>')">
+  </div>
+  <p><strong>Link to the labeled data:</strong> <a href="data/labeled_data.csv" target="_blank">data/labeled_data.csv</a></p>
+
+  <h3>Columns used, and how categorical columns became numbers</h3>
+  <p>Eighteen input columns were used: log-transformed vote count, runtime, release year, number of genres,
+  number of international regions, a 0/1 franchise flag, and twelve 0/1 genre indicators. Two original columns
+  were categorical. The <code>genres</code> text (for example "Drama,Crime") was converted by one-hot encoding
+  into one 0/1 column per common genre, and the True/False franchise column became 1/0, exactly as shown on
+  the AdaBoost tab:</p>
+  <div class="placeholder" style="padding:8px;">
+    <img src="assets/ada-onehot-step.png" alt="Before and after one-hot encoding of the genre and franchise columns" onerror="this.parentElement.querySelector('.tag')?.remove(); this.insertAdjacentHTML('afterbegin', '<span class=&quot;tag&quot;>Missing — add assets/ada-onehot-step.png</span>')">
+  </div>
+  <p>Tree-based methods compare each feature with a threshold, so no scaling of the inputs is needed.</p>
+
+  <h3>Training, validation, and testing sets</h3>
+  <p>The labeled films were divided at random, stratified by tier, into a <strong>training set (98,297
+  films)</strong> and a <strong>testing set (24,575 films)</strong>, the same split used for every method on
+  this site. They must be <strong>disjoint</strong>: a boosted model can keep improving on the films it trains
+  on long after it has stopped learning anything general, so only films it has never seen give an honest score.
+  Overlap was checked in code and found to be zero.</p>
+  <p>Choosing the number of trees and the other settings needs a third group, so the training set was split
+  once more into an <strong>inner-training set</strong> (78,637 films) and a <strong>validation set</strong>
+  (19,660 films), identical to the split used for AdaBoost. All three groups are disjoint, and the testing set
+  is used exactly once, at the end.</p>
+  <div class="placeholder" style="padding:8px;">
+    <img src="assets/train-set-sample.png" alt="Sample of the training set" onerror="this.parentElement.querySelector('.tag')?.remove(); this.insertAdjacentHTML('afterbegin', '<span class=&quot;tag&quot;>Missing — add assets/train-set-sample.png</span>')">
+  </div>
+  <div class="placeholder" style="padding:8px;">
+    <img src="assets/test-set-sample.png" alt="Sample of the testing set" onerror="this.parentElement.querySelector('.tag')?.remove(); this.insertAdjacentHTML('afterbegin', '<span class=&quot;tag&quot;>Missing — add assets/test-set-sample.png</span>')">
+  </div>
+  <p><strong>Links:</strong>
+  <a href="data/train_set.csv" target="_blank">data/train_set.csv</a> ·
+  <a href="data/test_set.csv" target="_blank">data/test_set.csv</a></p>
+
+  <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
+
+  <!-- ============================================================ -->
+  <h2>(c) Code</h2>
+  <p>Python with scikit-learn's <code>HistGradientBoostingClassifier</code>, a fast gradient boosting
+  implementation that groups feature values into bins before searching for splits. Full script:
+  <a href="scripts/gradient_boosting.py" target="_blank">scripts/gradient_boosting.py</a></p>
+
+  <pre><code>from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix
+
+# one candidate setting: learning rate 0.1, trees at most 3 levels deep, up to 400 trees
+model = HistGradientBoostingClassifier(learning_rate=0.1, max_depth=3, max_iter=400,
+                                       early_stopping=False, random_state=42)
+model.fit(X_inner_train, y_inner_train)
+
+# validation error after 1, 2, 3, ... trees (the validation curve)
+for proba in model.staged_predict_proba(X_val):
+    error = (proba.argmax(axis=1) != y_val_codes).mean()
+
+# refit on the full training set with the chosen settings; score on the testing set once
+final = HistGradientBoostingClassifier(learning_rate=best_lr, max_depth=best_depth,
+                                       max_iter=best_trees, early_stopping=False).fit(X_train, y_train)
+print(accuracy_score(y_test, final.predict(X_test)))
+print(confusion_matrix(y_test, final.predict(X_test), labels=["Low", "Medium", "High"]))
+</code></pre>
+
+  <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
+
+  <!-- ============================================================ -->
+  <h2>(d) Results</h2>
+
+  <h3>Tuning two settings: learning rate and tree depth</h3>
+  <p>Nine combinations (three learning rates by three maximum depths) were each run for up to 400 trees.
+  After every tree, error on the validation set was recorded; the number of trees for each combination is the
+  point where validation error was lowest.</p>
+  <table>
+    <thead><tr><th>Learning rate</th><th class="num">Depth 2</th><th class="num">Depth 3</th><th class="num">Depth 5</th></tr></thead>
+    <tbody>
+      <tr><td>0.03</td><td class="num">0.5873 (377)</td><td class="num">0.5966 (376)</td><td class="num">0.6052 (358)</td></tr>
+      <tr><td>0.1</td><td class="num">0.5947 (363)</td><td class="num">0.6055 (389)</td><td class="num"><strong>0.6081 (282)</strong></td></tr>
+      <tr><td>0.3</td><td class="num">0.6023 (394)</td><td class="num">0.6027 (144)</td><td class="num">0.6015 (62)</td></tr>
+    </tbody>
+  </table>
+  <p class="dim">Each cell: best validation accuracy (number of trees at which it occurred). The best setting is in bold.</p>
+  <img src="assets/gb-tuning-grid.png" alt="Grid of validation accuracy for each learning rate and tree depth" style="max-width:640px;" onerror="this.style.display='none'">
+  <img src="assets/gb-validation-curves.png" alt="Validation accuracy as trees are added, and training versus validation loss for the chosen settings" onerror="this.style.display='none'">
+  <p>The validation set chose a <strong>learning rate of 0.1, trees up to 5 levels deep, and 282 trees</strong>
+  (validation accuracy 0.6081). Across all nine combinations the best validation accuracy spans only 2.1 points
+  (0.587 to 0.608), and most of that comes from depth: with a learning rate of 0.1, accuracy rises from 0.595 at depth
+  2 to 0.606 at depth 3 and 0.608 at depth 5. The fastest learning rate (0.3) did not help deeper trees: at depth 5 it
+  peaked after only 62 trees at 0.6015, below the 0.608 reached with a rate of 0.1. The slowest rate (0.03) reached its
+  best after 358 to 377 trees, close to the 400-tree limit, so it might have improved a little with more trees. The
+  right-hand panel plots the inner-training and validation loss as trees are added for the chosen setting.</p>
+
+  <h3>Final accuracy and confusion matrix</h3>
+  <table>
+    <thead><tr><th>Model (testing set, 24,575 films)</th><th class="num">Test accuracy</th></tr></thead>
+    <tbody>
+      <tr><td>Baseline: always guess the most common tier</td><td class="num">0.343</td></tr>
+      <tr><td>Decision tree, depth chosen on validation (Part 4 comparison)</td><td class="num">0.574</td></tr>
+      <tr><td>AdaBoost, 274 stumps</td><td class="num">0.572</td></tr>
+      <tr><td><strong>Gradient boosting (282 trees, learning rate 0.1, depth 5)</strong></td><td class="num"><strong>0.608</strong></td></tr>
+    </tbody>
+  </table>
+  <img src="assets/gb-confusion-matrices.png" alt="Confusion matrices for gradient boosting and AdaBoost" onerror="this.style.display='none'">
+  <img src="assets/gb-model-comparison.png" alt="Test accuracy of the baseline, decision tree, AdaBoost and gradient boosting" style="max-width:640px;" onerror="this.style.display='none'">
+  <p>Scored once on the 24,575 testing films, gradient boosting classified <strong>60.8%</strong> correctly
+  (0.6077), compared with 57.2% for AdaBoost and 57.4% for the validation-tuned decision tree: an advantage of
+  <strong>3.6 percentage points over AdaBoost</strong> and 3.3 over the tree. The standard error of an accuracy on
+  a test set this size is about 0.3 points, so this is a real difference and not noise.</p>
+  <p>The matrices show where the gain comes from. Gradient boosting recognizes <strong>67.7%</strong> of Low films
+  (AdaBoost: 64.5%), <strong>50.4%</strong> of Medium films (48.9%), and <strong>64.1%</strong> of High films (58.0%), so
+  the largest improvement is for High, up 6.1 points. It also makes fewer of the most serious mistakes: Low films
+  called High or the reverse make up 8.5% of those films, against 9.7% for AdaBoost. Medium remains the hardest tier
+  for both methods.</p>
+
+  <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
+
+  <!-- ============================================================ -->
+  <h2>(e) Conclusions</h2>
+  <p><strong>Gradient boosting is the most accurate method on the site.</strong> It placed 60.8% of the testing
+  films in the correct tier, 26.4 points above the 34.3% baseline, 3.6 points above AdaBoost, and 3.3 points above a
+  decision tree whose depth was tuned on validation data. That gap is roughly ten times the 0.3-point noise level of a
+  test set this size, and it is a different order of improvement from the earlier methods, which differed from one
+  another by only tenths of a point.</p>
+  <p>A likely reason is the kind of rule each method builds. AdaBoost's stumps ask one question about one fact at a
+  time, and a single decision tree is one fragile set of rules, whereas the trees here are up to five levels deep, so
+  each can combine several facts (for example, a drama with many votes), and hundreds of them are averaged. The tuning
+  results point the same way: on the same validation films, even trees only two levels deep reached 0.602 (learning
+  rate 0.3), against 0.569 for AdaBoost's stumps. This is an inference and not a tested result, since the methods also
+  differ in how they correct errors.</p>
+  <p>Tuning mattered little once the trees were not too shallow, and a substantial share of films is still misplaced:
+  about 39% overall, and half of the Medium films. For the project's topic, the result shows that rating tier is more
+  predictable from structural facts than the simpler methods had suggested, while still leaving a large part of the
+  picture to content, craft, and cultural moment.</p>
+</main>
+
+<footer>Updated December 2026 · Section 09 of 11</footer>
+
+</body>
+</html>
