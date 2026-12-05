@@ -18,6 +18,10 @@
       <a href="pca.html">PCA</a>
       <a href="naive-bayes.html">Naïve Bayes</a>
       <a href="decision-trees.html" class="active">Decision Trees</a>
+      <a href="regression.html">Regression</a>
+      <a href="adaboost.html">AdaBoost</a>
+      <a href="gradient-boosting.html">GradientBoosting</a>
+      <a href="xgboost.html">XGBoost</a>
       <a href="conclusions.html">Conclusions</a>
     </div>
   </div>
@@ -183,10 +187,10 @@ for name, params in trees.items():
       <tr><td>Tree 1</td><td>Gini, max depth 3</td><td class="num">8</td><td class="num">0.513</td><td class="num">0.515</td></tr>
       <tr><td>Tree 2</td><td>Entropy, max depth 3</td><td class="num">8</td><td class="num">0.513</td><td class="num">0.515</td></tr>
       <tr><td>Tree 3</td><td>Gini, max depth 5, min 500 films per leaf</td><td class="num">26</td><td class="num">0.547</td><td class="num">0.543</td></tr>
-      <tr><td>Baseline</td><td>Always guess the most common class</td><td class="num">N/A</td><td class="num">N/A</td><td class="num">0.543</td></tr>
+      <tr><td>Baseline</td><td>Always guess the most common class</td><td class="num">n/a</td><td class="num">n/a</td><td class="num">0.343</td></tr>
     </tbody>
   </table>
-  <p class="dim">All test scores use the same 24,575 films, which no tree saw during training. For comparison, Naïve Bayes scored 0.504 (Multinomial), 0.528 (Bernoulli), and 0.531 (Gaussian) on exactly these films. <code>dt_metrics.json</code>.</p>
+  <p class="dim">All test scores use the same 24,575 films, which no tree saw during training. For comparison, Naïve Bayes scored 0.504 (Multinomial), 0.528 (Bernoulli), and 0.531 (Gaussian) on exactly these films.</p>
 
   <h3>Tree 1 — Gini, depth 3</h3>
   <img src="assets/dt-tree-1-gini-depth3.png" alt="Decision tree using Gini impurity with maximum depth 3" onerror="this.style.display='none'">
@@ -200,51 +204,95 @@ for name, params in trees.items():
 
   <h3>Tree 3 — Gini, depth 5</h3>
   <img src="assets/dt-tree-3-gini-depth5.png" alt="Larger decision tree using Gini impurity with maximum depth 5" onerror="this.style.display='none'">
-  <div class="placeholder">
-    <span class="tag">Reading: </span>
-    Genre documentry, samples and gini is the feature each tree ask about at the root.Tree 2 selects entropy instead of gini like tree 1. Tree 3 has almost similar questions to previous trees.
-  </div>
+  <p>Tree 1 (Gini) and Tree 2 (entropy) have the same size, 8 leaves, and scored almost
+  identically on the testing set (0.515 for both), so the choice of impurity measure made no practical
+  difference here. That matches the worked example above, where both measures picked the same winning
+  split. Tree 3 is allowed to ask more questions and has 26 leaves, which makes it more accurate (0.543)
+  but harder to read at a glance.</p>
+  <p>All three trees begin with the same question: <strong>is the film a documentary?</strong> Trees 1 and 2 also
+  share their second level: for films that are not documentaries they ask whether the film is a <em>Drama</em>, and
+  for documentaries whether it is a <em>Horror</em> film. Beyond that, both trees draw on the horror tag, vote count, and runtime; the same five features appear in both
+  (the documentary, drama, and horror tags, vote count, and runtime).
+  Tree 3 differs on the documentary branch, where its second question is about runtime (at most 89.5 minutes) and not about horror, and its
+  extra depth brings in three features the smaller trees never use: <strong>number of international regions,
+  number of genre tags, and release year</strong>.</p>
 
   <h3>Confusion matrices and accuracy</h3>
   <img src="assets/dt-confusion-matrices.png" alt="Confusion matrices for the three decision trees" onerror="this.style.display='none'">
   <p class="dim">Rows are the actual class, columns the predicted class; each cell also shows the share of
   that actual class.</p>
-  <div class="placeholder">
-    <span class="tag">Reading: </span>
-    All three trees beat the 34.3% baseline by a wide margin: Tree 1 classified 51.5% of the test films correctly, Tree 2 51.5%, and Tree 3 54.3%, which is 17 to 20 percentage points above guessing. The two small trees behave alike: both recognize Low films best (61.4% of them correct) and both lean toward predicting Low, which makes up 39.3% of their predictions. They are weakest on Medium (44.4% and 43.6% correct), and they send 19.3% of High films all the way down to Low. Tree 3 spreads its accuracy more evenly across the tiers: 51.9% of Low, 53.7% of Medium, and 57.5% of High films were correct. Its Medium recall is about 10 points higher than that of the smaller trees, and the most serious mistakes (Low labeled High or High labeled Low) fall from roughly 13% of those films to 8.8%. The price is Low recall, which drops from 61.4% to 51.9%. In every tree, Medium remains the hardest tier to identify, since it sits between the other two.
-  </div>
+  <p>All three trees beat the 34.3% baseline by a wide margin: Tree 1 classified 51.5% of the
+  test films correctly, Tree 2 51.5%, and Tree 3 54.3%, which is 17 to 20 percentage points above guessing.
+  The two small trees behave alike: both recognize Low films best (61.4% of them correct) and both lean
+  toward predicting Low, which makes up 39.3% of their predictions. They are weakest on Medium (44.4% and
+  43.6% correct), and they send 19.3% of High films all the way down to Low.</p>
+  <p>Tree 3 spreads its accuracy more evenly across the tiers: 51.9% of Low, 53.7% of Medium, and 57.5%
+  of High films were correct. Its Medium recall is about 10 points higher than that of the smaller trees,
+  and the most serious mistakes (Low labeled High or High labeled Low) fall from roughly 13% of those
+  films to 8.8%. The price is Low recall, which drops from 61.4% to 51.9%. In every tree, Medium remains the
+  hardest tier to identify, since it sits between the other two.</p>
 
   <h3>How deep should a tree be?</h3>
   <img src="assets/dt-depth-curve.png" alt="Training and testing accuracy as tree depth increases" style="max-width:640px;" onerror="this.style.display='none'">
-  <div class="placeholder">
-    <span class="tag">Reading: </span>
-    Across depths 1 to 15, test accuracy was highest at a maximum depth of 11, where it reached 0.577. That is well above the 0.543 of the depth-5 tree, so allowing many more questions still helped. (Tree 3 also required at least 500 films per leaf, a restriction the trees in this depth comparison did not have, so depth is not the only difference.) Two cautions apply. The depth was chosen by looking at testing-set accuracy, which makes 0.577 slightly optimistic; a cleaner estimate would come from a separate validation set or cross-validation. And a tree that deep is far too large to read as a set of rules, so the gain in accuracy costs the interpretability that makes trees attractive.
-  </div>
+  <p>Across depths 1 to 15, test accuracy was highest at a maximum depth of <strong>11</strong>,
+  where it reached <strong>0.577</strong>. That is well above the 0.543 of the depth-5 tree, so allowing
+  many more questions still helped. (Tree 3 also required at least 500 films per leaf, a restriction the
+  trees in this depth comparison did not have, so depth is not the only difference.) Two cautions apply. The depth was
+  chosen by looking at testing-set accuracy, which makes 0.577 slightly optimistic; a cleaner estimate would
+  come from a separate validation set or cross-validation. And a tree that deep is far too large to read
+  as a set of rules, so the gain in accuracy costs the interpretability that makes trees attractive.</p>
+  <p>Up to depth 4, training and testing accuracy are essentially identical (the testing score is even slightly
+  higher). The gap then opens steadily: about 0.4 points at depth 5, 1.2 points at depth 9, 2.2 at depth 10, 3.2 at
+  depth 11, 5.0 at depth 12, and 12.2 points at depth 15, where training accuracy reaches 0.684 but testing accuracy has
+  fallen to 0.562. Testing accuracy peaks at depth 11 (0.5770), after which it declines. Beyond that point a deeper
+  tree is memorizing training films, not learning patterns that carry over to new ones.</p>
 
   <h3>Which features matter most</h3>
   <img src="assets/dt-feature-importance.png" alt="Feature importances of the best-performing tree" style="max-width:560px;" onerror="this.style.display='none'">
-  <div class="placeholder">
-    <span class="tag">Reading: </span>
-    The chart shows the top features of Tree 3, which had the best testing accuracy of the three trees.
-  </div>
+  <p class="dim">The chart shows the top features of Tree 3, which had the best testing accuracy
+  of the three trees.</p>
+  <p>Tree 3, the most accurate of the three trees, relies on five features, which together account for over 99% of its
+  importance: <strong>documentary tag (0.32), drama tag (0.24), vote count (0.20)</strong>, horror tag (0.13), and
+  runtime (0.11). Release year, regions, and genre count are used but contribute almost nothing. Genre therefore
+  carries most of the signal, with audience size and runtime as secondary clues.</p>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
   <!-- ============================================================ -->
   <h2>(e) Conclusions</h2>
-  <div class="placeholder">
-    <span class="tag">Results: </span>
-    Decision trees predicted rating tier more accurately than Naïve Bayes, and the advantage grew with tree size. On the same 24,575 test films, the small 8-leaf trees (0.515) beat Multinomial Naïve Bayes (0.504) but trailed Bernoulli (0.528) and Gaussian (0.531). The 26-leaf Tree 3 (0.543) beat all three Naïve Bayes variants, and a tree allowed to grow to depth 11 reached 0.577, about 23 percentage points above the 34.3% baseline. Branching rules that let features interact therefore capture something that additive probabilistic evidence misses.
-
-Accuracy is only part of the picture; the pattern of mistakes also changed. The two depth-3 trees were good at spotting Low films but over-predicted that tier and often mistook High films for Low. Tree 3 was more balanced across tiers and cut the most serious errors, Low labeled High or High labeled Low, from roughly 13% of those films to 8.8%, which is better than Naïve Bayes at 13.1%. Gini and entropy produced nearly identical trees (0.515 and 0.515), so the choice between them is not what limits performance.
-
-These trees are not overfitting, and the real constraint is size. Training and testing accuracy stayed within half a point of each other for all three trees (Tree 1 scored slightly higher on test than on training), meaning the trees were too small to memorize the training films. Test accuracy peaked at a depth of 11, higher than at any shallower depth, so added complexity captured real patterns rather than noise, at least up to that point. The trade-off is readability: Tree 1 can be understood in a glance, while the best-scoring tree cannot be read as a set of rules at all.
-
-For the project's topic, a film's structural profile predicts its rating tier well above chance, yet even the best tree labels about four in ten films incorrectly, and the readable trees miss roughly half. That supports the Introduction's framing: runtime, release year, genre mix, international reach, franchise status, and vote volume matter, and they interact, but a large share of what audiences reward is not captured by this kind of metadata. As on the Naïve Bayes tab, vote count is measured after release and reflects audience engagement as well as film structure, so part of the predictive signal may come from popularity rather than from how a film is built.
-  </div>
+  <p><strong>Decision trees predicted rating tier more accurately than Naïve Bayes, and the
+  advantage grew with tree size.</strong> On the same 24,575 test films, the small 8-leaf trees (0.515)
+  beat Multinomial Naïve Bayes (0.504) but trailed Bernoulli (0.528) and Gaussian (0.531). The 26-leaf
+  Tree 3 (0.543) beat all three Naïve Bayes variants, and a tree allowed to grow to depth 11 reached 0.577,
+  about 23 percentage points above the 34.3% baseline. Branching rules that let features interact
+  therefore capture something that additive probabilistic evidence misses.</p>
+  <p><strong>Accuracy is only part of the picture; the pattern of mistakes also changed.</strong> The
+  two depth-3 trees were good at spotting Low films but over-predicted that tier and often mistook High
+  films for Low. Tree 3 was more balanced across tiers and cut the most serious errors, Low labeled High
+  or High labeled Low, from roughly 13% of those films to 8.8%, which is better than Naïve Bayes at 13.1%.
+  Gini and entropy produced nearly identical trees (0.515 and 0.515), so the choice between them is not
+  what limits performance.</p>
+  <p><strong>These trees are not overfitting, and the real constraint is size.</strong> Training and
+  testing accuracy stayed within half a point of each other for all three trees (Tree 1 scored slightly
+  higher on test than on training), meaning the trees were too small to memorize the training films.
+  Test accuracy peaked at a depth of 11, higher than at any shallower depth, so added complexity
+  captured real patterns rather than noise, at least up to that point. The trade-off is readability: Tree 1 can be understood in a glance, while the best-scoring
+  tree cannot be read as a set of rules at all.</p>
+  <p><strong>For the project's topic,</strong> a film's structural profile predicts its rating tier well
+  above chance, yet even the best tree labels about four in ten films incorrectly, and the readable trees
+  miss roughly half. That supports the Introduction's framing: runtime, release year, genre mix,
+  international reach, franchise status, and vote volume matter, and they interact, but a large share of
+  what audiences reward is not captured by this kind of metadata. As on the Naïve Bayes tab, vote count is
+  measured after release and reflects audience engagement as well as film structure, so part of the
+  predictive signal may come from popularity rather than from how a film is built.</p>
+  <p>In plain language, Tree 1 works like this. Films that are neither documentaries nor dramas are classed
+  <strong>Low</strong>. Dramas are classed <strong>Medium</strong> unless they have drawn more than about 1,750 votes,
+  in which case they are classed <strong>High</strong>. Documentaries are classed <strong>High</strong>, except
+  documentaries that are also tagged horror and have fewer than about 500 votes, which are classed Low. The tree
+  never predicts Medium except for dramas with a modest audience, which is one reason Medium is its hardest tier.</p>
 </main>
 
-<footer>Updated September 2026 · Section 06 of 07</footer>
+<footer>Updated December 2026 · Section 06 of 11</footer>
 
 </body>
 </html>
