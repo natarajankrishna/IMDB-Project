@@ -6,8 +6,8 @@ WHAT THIS SCRIPT DOES (maps directly to the DataPrep/EDA tab requirements):
   1. Downloads raw IMDb Non-Commercial Dataset files (free, official, no key needed)
   2. Builds a RAW merged dataset and saves a small image of it (pre-cleaning)
   3. Cleans the data and saves a small image of the CLEANED dataset
-  4. Enriches a sample of titles via the OMDb API (free tier, GET endpoint) —
-     this is the "API used" requirement, with a real endpoint + GET example
+  4. (Optional) Enriches a sample of titles via the OMDb API (free tier, GET endpoint, needs a free key) with
+     country, language, and full release date. Skipped automatically when no key is set
   5. Pulls supporting signals from title.akas (international release breadth)
      and title.crew/name.basics (director info)
   6. Produces 13 EDA visualizations, each tied to one of the project's
@@ -59,7 +59,8 @@ IMDB_DATASETS_BASE = "https://datasets.imdbws.com"  # official IMDb dataset host
 
 MIN_VOTES = 100          # drop obscure titles with very few votes
 MIN_YEAR = 1970          # ignore very old/sparse-era titles for cleaner trend lines
-OMDB_SAMPLE_SIZE = 3000  # how many titles to enrich via the API (stays under 1,000/day cap if split across days)
+OMDB_SAMPLE_SIZE = 900   # titles to enrich via OMDb. The free tier allows 1,000 requests/day, so stay under that;
+                         # successful lookups are cached, so a later run can add more on another day
 STREAMING_CUTOFF_YEAR = 2015  # used for Q10 (theatrical era vs streaming era)
 
 # --- MEMORY / KERNEL-STABILITY SETTINGS ---
@@ -382,40 +383,50 @@ def enrich_with_omdb(clean_df, sample_size=OMDB_SAMPLE_SIZE):
                                          random_state=42)))
     sample = sample.head(sample_size)
 
-    records = []
+    if OMDB_API_KEY.startswith("PUT_YOUR"):
+        raise SystemExit("No OMDb API key set. Get a free key at https://www.omdbapi.com/apikey.aspx, then either set the "
+                         "OMDB_API_KEY environment variable or paste the key into OMDB_API_KEY near the top of this file.")
+
+    empty = {"Country": None, "Language": None, "Rated": None, "Released": None, "BoxOffice": None, "Awards": None}
+    records, new_ok, new_fail, stop_reason = [], 0, 0, None
     for i, tconst in enumerate(sample["tconst"]):
-        if tconst in cache:
-            records.append(cache[tconst])
+        cached = cache.get(tconst)
+        # an entry counts as a success only if it actually holds data (older caches stored failures as empty records)
+        if cached and cached.get("ok", cached.get("Country") is not None):
+            records.append(cached)
             continue
         try:
-            resp = requests.get(OMDB_ENDPOINT, params={"i": tconst, "apikey": OMDB_API_KEY}, timeout=10)
-            data = resp.json()
-            if data.get("Response") == "True":
-                record = {
-                    "tconst": tconst,
-                    "Country": data.get("Country"),
-                    "Language": data.get("Language"),
-                    "Rated": data.get("Rated"),
-                    "Released": data.get("Released"),
-                    "BoxOffice": data.get("BoxOffice"),
-                    "Awards": data.get("Awards"),
-                }
-            else:
-                record = {"tconst": tconst, "Country": None, "Language": None,
-                          "Rated": None, "Released": None, "BoxOffice": None, "Awards": None}
-            cache[tconst] = record
-            records.append(record)
+            data = requests.get(OMDB_ENDPOINT, params={"i": tconst, "apikey": OMDB_API_KEY}, timeout=10).json()
         except Exception as e:
             print(f"  [warn] request failed for {tconst}: {e}")
-
+            records.append({"tconst": tconst, **empty})
+            continue
+        if data.get("Response") == "True":
+            record = {"tconst": tconst, "Country": data.get("Country"), "Language": data.get("Language"),
+                      "Rated": data.get("Rated"), "Released": data.get("Released"), "BoxOffice": data.get("BoxOffice"),
+                      "Awards": data.get("Awards"), "ok": True}
+            cache[tconst] = record                      # only SUCCESSFUL lookups are cached
+            records.append(record)
+            new_ok += 1
+        else:
+            err = str(data.get("Error", "unknown error"))
+            new_fail += 1
+            records.append({"tconst": tconst, **empty})  # not cached, so a later run will try again
+            if new_fail <= 3:
+                print(f"  [OMDb said] {err}")
+            if "limit" in err.lower() or "invalid api key" in err.lower():
+                stop_reason = err
+                break
         if i % 50 == 0:
-            print(f"  OMDb progress: {i}/{len(sample)}")
+            print(f"  OMDb progress: {i}/{len(sample)}  (new successes: {new_ok})")
             with open(cache_path, "w") as f:
                 json.dump(cache, f)
         time.sleep(0.1)  # gentle pacing, well within free-tier limits
 
     with open(cache_path, "w") as f:
         json.dump(cache, f)
+    if stop_reason:
+        print(f"  Stopped early: {stop_reason}. Successful lookups are saved; run again later (limits reset daily) to add more.")
 
     omdb_df = pd.DataFrame(records)
     merged = sample.merge(omdb_df, on="tconst", how="left")
@@ -426,7 +437,11 @@ def enrich_with_omdb(clean_df, sample_size=OMDB_SAMPLE_SIZE):
     merged["release_month"] = pd.to_datetime(merged["Released"], errors="coerce").dt.month_name()
 
     merged.to_csv(os.path.join(DATA_DIR, "omdb_enriched_sample.csv"), index=False)
-    print(f"  Enriched {merged['Country'].notna().sum()} / {len(merged)} sampled titles successfully")
+    n_ok = int(merged['Country'].notna().sum())
+    print(f"  Enriched {n_ok} / {len(merged)} sampled titles successfully")
+    if n_ok < 20:
+        raise SystemExit("OMDb returned almost no data, so the month and country charts would be empty. "
+                         "Check the API key and the messages printed above.")
     return merged
 
 
@@ -475,6 +490,8 @@ def chart_4_runtime_vs_rating(df):
 def chart_5_release_month(omdb_df):
     month_order = ["January", "February", "March", "April", "May", "June", "July",
                    "August", "September", "October", "November", "December"]
+    if omdb_df["release_month"].notna().sum() < 20:
+        raise SystemExit("Not enough OMDb release dates to draw the month chart.")
     monthly = omdb_df.dropna(subset=["release_month"]).groupby("release_month")["averageRating"].mean()
     monthly = monthly.reindex(month_order)
     plt.figure(figsize=(9, 5))
@@ -502,6 +519,8 @@ def chart_7_franchise_violin(df):
 
 
 def chart_8_country_bar(omdb_df):
+    if omdb_df["primary_country"].notna().sum() < 20:
+        raise SystemExit("Not enough OMDb country data to draw the country chart.")
     top_countries = omdb_df["primary_country"].value_counts().head(10).index
     subset = omdb_df[omdb_df["primary_country"].isin(top_countries)]
     order = subset.groupby("primary_country")["averageRating"].mean().sort_values(ascending=False).index
@@ -606,17 +625,25 @@ def main():
 
     akas_df = load_akas_region_counts(tconst_set)
     director_df = load_director_info(tconst_set)
-    omdb_df = enrich_with_omdb(clean_df)
+    # OMDb enrichment is OPTIONAL. It adds country, language, and full release date for a sample of titles, but needs a
+    # free API key (https://www.omdbapi.com/apikey.aspx). Without one this step is skipped, and everything else runs as usual.
+    omdb_df = None
+    if OMDB_API_KEY.startswith("PUT_YOUR"):
+        print("\n=== STEP 6: OMDb enrichment skipped (no API key set; this step is optional) ===")
+    else:
+        omdb_df = enrich_with_omdb(clean_df)
 
-    print("\n=== STEP 7: Generating 13 EDA visualizations ===")
+    print("\n=== STEP 7: Generating the EDA visualizations ===")
     chart_1_rating_distribution(clean_df)
     chart_2_genre_boxplot(genres_df)
     chart_3_rating_by_year(clean_df)
     chart_4_runtime_vs_rating(clean_df)
-    chart_5_release_month(omdb_df)
+    if omdb_df is not None:
+        chart_5_release_month(omdb_df)          # needs the optional OMDb release dates
     chart_6_votes_vs_rating(clean_df)
     chart_7_franchise_violin(clean_df)
-    chart_8_country_bar(omdb_df)
+    if omdb_df is not None:
+        chart_8_country_bar(omdb_df)            # needs the optional OMDb country data
     chart_9_international_releases(clean_df, akas_df)
     chart_10_num_genres_bar(clean_df)
     chart_11_era_boxplot(clean_df)
