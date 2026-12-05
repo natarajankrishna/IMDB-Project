@@ -18,6 +18,10 @@
       <a href="pca.html">PCA</a>
       <a href="naive-bayes.html" class="active">Naïve Bayes</a>
       <a href="decision-trees.html">Decision Trees</a>
+      <a href="regression.html">Regression</a>
+      <a href="adaboost.html">AdaBoost</a>
+      <a href="gradient-boosting.html">GradientBoosting</a>
+      <a href="xgboost.html">XGBoost</a>
       <a href="conclusions.html">Conclusions</a>
     </div>
   </div>
@@ -123,10 +127,11 @@
   <p><strong>Links:</strong>
   <a href="data/train_set.csv" target="_blank">data/train_set.csv</a> ·
   <a href="data/test_set.csv" target="_blank">data/test_set.csv</a></p>
-  <div class="placeholder">
-    <span class="tag">Results:</span>
-    Label cutoffs: Low = rating up to 5.40, Medium = above 5.40 up to 6.50, High = above 6.50. The three classes hold 42,193 (Low), 41,080 (Medium), and 39,599 (High) films, 122,872 in total. The training set contains 98,297 films and the testing set 24,575, with zero films in common. Because Low is the slightly larger class, always guessing "Low" would be right 34.3% of the time, which is the baseline used below.
-  </div>
+  <p><strong>Label cutoffs:</strong> Low = rating up to 5.40, Medium = above 5.40 up to 6.50,
+  High = above 6.50. The three classes hold 42,193 (Low), 41,080 (Medium), and 39,599 (High) films, 122,872
+  in total. The training set contains <strong>98,297</strong> films and the testing set
+  <strong>24,575</strong>, with zero films in common. Because Low is the slightly larger class, always
+  guessing "Low" would be right 34.3% of the time, which is the baseline used below.</p>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
@@ -161,53 +166,77 @@ bnb = BernoulliNB(alpha=1.0).fit(binarize(X_train), y_train)
   <table>
     <thead><tr><th>Model</th><th class="num">Test accuracy</th></tr></thead>
     <tbody>
-      <tr><td>Baseline: always guess the most common class</td><td class="num">0.3434</td></tr>
-      <tr><td>Multinomial NB (primary)</td><td class="num">0.5043</td></tr>
-      <tr><td>Bernoulli NB</td><td class="num">0.5283</td></tr>
-      <tr><td>Gaussian NB (extra)</td><td class="num">0.5312</td></tr>
+      <tr><td>Baseline: always guess the most common class</td><td class="num">0.343</td></tr>
+      <tr><td>Multinomial NB (primary)</td><td class="num">0.504</td></tr>
+      <tr><td>Bernoulli NB</td><td class="num">0.528</td></tr>
+      <tr><td>Gaussian NB (extra)</td><td class="num">0.531</td></tr>
     </tbody>
   </table>
-  <p class="dim">All scores are on the same 24,575 films the models never saw during training. <code>nb_metrics.json</code>.</p>
+  <p class="dim">All scores are on the same 24,575 films the models never saw during training.</p>
 
   <h3>Confusion matrix — Multinomial NB</h3>
   <img src="assets/nb-confusion-matrix.png" alt="Confusion matrix for Multinomial Naive Bayes" style="max-width:560px;" onerror="this.style.display='none'">
   <p class="dim">Rows are the actual class, columns the predicted class. The diagonal shows correct
   predictions; each cell also shows the share of that actual class (row percentage).</p>
-  <div class="placeholder">
-    <span class="tag">Reading: </span>
-    Multinomial NB classified 50.4% of the 24,575 test films correctly (12,392 films), about 16 percentage points above the 34.3% baseline. Per class, 55.4% of Low films, 45.7% of Medium films, and 50.0% of High films were placed correctly. The mistakes are mostly near misses: a Low film was sent to Medium 33.1% of the time but to High only 11.5% of the time, and a High film went to Medium 35.3% of the time but to Low only 14.7%. Medium is the hardest tier (precision 0.402, recall 0.457), which is expected for a class that sits between the two extremes, and its errors spill almost evenly to both sides (27.5% to Low, 26.7% to High). 
-  </div>
+  <p>Multinomial NB classified <strong>50.4%</strong> of the 24,575 test films correctly
+  (12,392 films), about 16 percentage points above the 34.3% baseline. Per class, 55.4% of Low films, 45.7%
+  of Medium films, and 50.0% of High films were placed correctly. The mistakes are mostly near misses: a
+  Low film was sent to Medium 33.1% of the time but to High only 11.5% of the time, and a High film went to
+  Medium 35.3% of the time but to Low only 14.7%. Medium is the hardest tier (precision 0.402, recall
+  0.457), which is expected for a class that sits between the two extremes, and its errors spill almost
+  evenly to both sides (27.5% to Low, 26.7% to High).</p>
 
   <h3>Model comparison</h3>
   <img src="assets/nb-model-comparison.png" alt="Accuracy of three Naive Bayes variants compared with a baseline" style="max-width:600px;" onerror="this.style.display='none'">
   <img src="assets/nb-confusion-matrix-bernoulli.png" alt="Confusion matrix for Bernoulli Naive Bayes" style="max-width:560px;" onerror="this.style.display='none'">
-  <div class="placeholder">
-    <span class="tag">Reading: </span>
-    All three variants beat the baseline clearly, but the required Multinomial version was the weakest: 0.504, compared with 0.528 for Bernoulli and 0.531 for Gaussian. The Bernoulli and Gaussian results are only 0.3 percentage points apart, too close to call a real difference on a test set of this size. A plausible explanation, not tested here, is that Multinomial NB treats rescaled values such as runtime and release year as if they were counts and ignores a genre flag that is 0, while Bernoulli NB counts a missing genre as evidence and Gaussian NB models the continuous values directly.
-  </div>
+  <p>All three variants beat the baseline clearly, but the required Multinomial version was
+  the weakest: 0.504, compared with 0.528 for Bernoulli and 0.531 for Gaussian. The Bernoulli and Gaussian
+  results are only 0.3 percentage points apart, too close to call a real difference on a test set of this
+  size. A plausible explanation, not tested here, is that Multinomial NB treats rescaled values such as
+  runtime and release year as if they were counts and ignores a genre flag that is 0, while Bernoulli NB
+  counts a missing genre as evidence and Gaussian NB models the continuous values directly.</p>
 
   <h3>What separates the classes</h3>
   <img src="assets/nb-class-feature-means.png" alt="Average scaled feature values for each rating class" style="max-width:560px;" onerror="this.style.display='none'">
-  <div class="placeholder">
-    <span class="tag">Reading: </span>
-    Genre documentry and genre drama have features differ most across.These are the features NB is leaning on.
-  </div>
+  <p>For the 0/1 genre flags, the value shown is the share of films in that class carrying the tag, so the table can
+  be read directly. The clearest differences are genre-based. <strong>Horror</strong> appears in 25.7% of Low
+  films, 7.8% of Medium films, and only 2.3% of High films. <strong>Documentary</strong> appears in 1.5% of Low
+  films but 24.8% of High films. <strong>Drama</strong> is less common among Low films (37.2%) than among Medium
+  (58.7%) and High films (56.9%), Thriller (21.4% of Low films against 7.2% of High) and Action (18.8% against 10.0%) are also more common among Low films, while Comedy is notably less common among High films (23.0%) than among Low or Medium ones (about 34%). Vote count
+  (average scaled value 0.156, 0.203, and 0.239 from Low to High) and runtime (0.214, 0.235, 0.254) rise steadily
+  with the tier, but their differences are small next to the genre tags. These are the features Naïve Bayes leans on.</p>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
   <!-- ============================================================ -->
   <h2>(e) Conclusions</h2>
-  <div class="placeholder">
-    <span class="tag">Results: </span>
-    Structure alone carries real but limited signal about how audiences rate a film. Trained on 98,297 films and tested on 24,575 it had never seen, Naïve Bayes assigned the correct rating tier about 50% of the time (Multinomial 50.4%, Bernoulli 52.8%, Gaussian 53.1%), against 34.3% for always guessing the most common tier. That is roughly a 1.5-fold improvement, far too large to be chance. It also means about half of all films still land in the wrong tier. Runtime, release year, genre mix, international reach, franchise status, and vote volume explain part of why a film is rated as it is, but not most of it.
-
-The model is better at separating weak films from strong ones than at pinpointing a tier. Confusing a Low film for a High one, or the reverse, happened for only 13.1% of those films. Of the 7,125 films predicted High, just 13.6% were actually Low, and of the 8,103 predicted Low, just 14.4% were actually High. Most errors involve the Medium tier, which is the hardest to identify (precision 0.402) because it borders both extremes. For a coarse screening question, such as which films are more likely to be well or poorly received, this is useful. For naming a film's exact tier it is not reliable.
-
-The variant matters less than the data. The three versions finished within about 3 percentage points of each other, and the two best were nearly tied, which suggests the ceiling here is set by the information in the features rather than by the choice of Naïve Bayes variant. Two caveats apply. First, Naïve Bayes assumes the features are independent given the class, yet vote count and international reach are clearly related, so some evidence is counted twice. Second, vote count is measured after release and reflects audience engagement as much as the film's structure, so part of the signal may come from popularity rather than from how a film is built. These results do not show which features the model relied on most, and the Decision Trees tab examines that directly.
-  </div>
+  <p><strong>Structure alone carries real but limited signal about how audiences rate a film.</strong>
+  Trained on 98,297 films and tested on 24,575 it had never seen, Naïve Bayes assigned the correct rating
+  tier about 50% of the time (Multinomial 50.4%, Bernoulli 52.8%, Gaussian 53.1%), against 34.3% for
+  always guessing the most common tier. That is roughly a 1.5-fold improvement, far too large to be
+  chance. It also means about half of all films still land in the wrong tier. Runtime, release year,
+  genre mix, international reach, franchise status, and vote volume explain part of why a film is rated
+  as it is, but not most of it.</p>
+  <p><strong>The model is better at separating weak films from strong ones than at pinpointing a
+  tier.</strong> Confusing a Low film for a High one, or the reverse, happened for only 13.1% of those
+  films. Of the 7,125 films predicted High, just 13.6% were actually Low, and of the 8,103 predicted Low,
+  just 14.4% were actually High. Most errors involve the Medium tier, which is the hardest to identify
+  (precision 0.402) because it borders both extremes. For a coarse screening question, such as which
+  films are more likely to be well or poorly received, this is useful. For naming a film's exact tier it
+  is not reliable.</p>
+  <p><strong>The variant matters less than the approach.</strong> The three versions finished within about 3 percentage points of each other, and the two best were nearly tied, so choosing among Naïve Bayes variants moves accuracy far less than changing the approach does: the later tabs show methods that weigh the features jointly or combine them in trees scoring well above any of these versions. Two caveats apply. First, Naïve Bayes assumes the features are independent given the class, yet vote count and
+  international reach are clearly related, so some evidence is counted twice. Second, vote count is
+  measured after release and reflects audience engagement as much as the film's structure, so part of the
+  signal may come from popularity rather than from how a film is built. These results do not show which
+  features the model relied on most, and the Decision Trees tab examines that directly.</p>
+  <p><strong>For the project's topic,</strong> a result well above chance but far from accurate supports
+  the Introduction's framing: measurable structure matters, yet much of what audiences reward lies in
+  content, craft, and cultural moment that metadata cannot capture. The Decision Trees tab tests the same
+  question on the identical train and test films, using branching rules that allow features to interact,
+  which will show whether that adds accuracy or simply makes the same limits easier to read.</p>
 </main>
 
-<footer>Updated September 2026 · Section 05 of 07</footer>
+<footer>Updated December 2026 · Section 05 of 11</footer>
 
 </body>
 </html>
