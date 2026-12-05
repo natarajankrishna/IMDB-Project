@@ -14,48 +14,49 @@
     <div class="nav-tabs">
       <a href="index.html">Introduction</a>
       <a href="eda.html">DataPrep / EDA</a>
-      <a href="model.html">Model / Method</a>
+      <a href="clustering.html">Clustering</a>
+      <a href="pca.html">PCA</a>
+      <a href="naive-bayes.html">Naïve Bayes</a>
+      <a href="decision-trees.html">Decision Trees</a>
+      <a href="regression.html">Regression</a>
+      <a href="adaboost.html">AdaBoost</a>
+      <a href="gradient-boosting.html">GradientBoosting</a>
+      <a href="xgboost.html">XGBoost</a>
       <a href="conclusions.html" class="active">Conclusions</a>
     </div>
   </div>
 </nav>
 
 <main>
-  <p class="eyebrow">Section 04</p>
+  <p class="eyebrow">Section 11</p>
   <h1>Conclusions</h1>
-  <p class="subtitle">What the models revealed, where they fell short, and where this project goes next.</p>
+  <p class="subtitle">What the numbers say about why one film is rated higher than another, and what that
+  means for the people who make, choose, and watch films.</p>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
-  <h2>Key findings</h2>
-  <div class="placeholder">
-    <span class="tag">Add this month</span>
-    Summarize the 2–3 most important takeaways: which model performed best, which features mattered most,
-    and any surprises in the data.
-  </div>
+  <p>This project set out to answer a simple question: how much of what audiences think of a film can be seen in advance from basic facts about it? Those facts were how long a film runs, what kinds of story it tells, when it was released, how many regions it reached, and how many people have rated it. Using more than a hundred thousand films released since 1970, the project tested whether these facts line up with the average rating that audiences give. The answer is a clear but limited yes. A simple analysis traced about a third of the differences between films' ratings to those facts and left the other two thirds unexplained; more flexible approaches sorted films somewhat better, so a third is a floor and not a ceiling. When films were sorted into three equal groups, low, medium, and high, the best approaches placed about 61 percent of films in the right group, compared with about one in three for pure guessing. That is a real improvement, far too large to be luck, but it also means that around four films in ten were still placed in the wrong group. Taken together, these results describe the facts about a film as a useful hint about its reception and not as a verdict. The rest of this page explains what those hints are, how far they can be trusted, and what a reader might do with them.</p>
+  <img src="assets/conc-explained.png" alt="A bar showing about a third of the differences in ratings explained by facts about the film" style="max-width:760px;" onerror="this.style.display='none'">
+  <img src="assets/conc-accuracy.png" alt="Share of films placed in the right rating group by guessing versus by using facts about each film" style="max-width:560px;" onerror="this.style.display='none'">
 
-  <h2>Best-performing model</h2>
-  <div class="stat-row">
-    <div class="stat"><span class="num">—</span><span class="label">model name</span></div>
-    <div class="stat"><span class="num">—</span><span class="label">RMSE</span></div>
-    <div class="stat"><span class="num">—</span><span class="label">R²</span></div>
-  </div>
-  <p class="dim">Replace the dashes above once results are in.</p>
+  <p>The strongest hint comes from the kind of film. Documentaries stand out as the most highly rated, and horror films as the lowest, with action films and thrillers also trailing. These gaps are not an accident of how the averages were worked out. Even after allowing for differences in audience size, running time, and release year, documentaries came out about 1.4 points higher on the ten-point scale than comparable films, while horror films came out about 1.0 point lower and action films about half a point lower. Dramas sat a little above comparable films, by about a third of a point, while comedies and thrillers sat a little below, by roughly 0.2 and 0.3 points. The ranking has barely changed over time: in every decade since 1990, documentaries had the highest average rating and horror films the lowest. In one of the two most accurate approaches, the documentary and horror labels alone accounted for roughly 70 percent of the weight placed on all the facts combined. Measured in odds, a documentary had roughly twelve times the odds of reaching the top rating group compared with a similar film from another genre, whereas a horror film's odds were cut by more than eighty percent. A likely reason is that ratings reflect who chooses to watch and rate: people who seek out a documentary are often enthusiasts who expect to be rewarded, while horror attracts large audiences with demanding and widely different expectations. Whatever the reason, the consequence is practical: a score of 7.5 for a horror film and a score of 7.5 for a documentary do not signal the same level of acclaim. A star rating means something different in each genre, and any fair comparison of films has to take that into account.</p>
+  <img src="assets/conc-genre.png" alt="Average audience rating for twelve kinds of film" style="max-width:640px;" onerror="this.style.display='none'">
 
-  <h2>Limitations</h2>
-  <div class="placeholder">
-    <span class="tag">Add this month</span>
-    Note any data gaps, sample size limits, or modeling assumptions worth flagging.
-  </div>
+  <p>Two other facts matter, though much less than genre. The first is how many people rated a film. Films rated by more people tend to be rated higher: each doubling of the number of votes went with a rise of about 0.16 points in the expected rating, and each doubling multiplied the odds of reaching the top group by about 1.4. This does not mean that collecting votes makes a film better. Votes are counted after a film is released, so a large number of votes is partly a result of a film being liked and talked about, as well as a possible clue to its quality. The second fact is running time: after allowing for everything else, each additional ten minutes went with about 0.11 points of higher expected rating, so longer films were rated slightly higher on average. Newer films were rated slightly lower than older ones, by about 0.09 points per decade. Each of these effects is small, and each is a link rather than a cause, so nobody should expect a film to improve by being stretched or by having been released earlier. Their value is as pieces of evidence which, added to the kind of film, produce the one-third result described above.</p>
+  <img src="assets/conc-votes.png" alt="Average rating for five groups of films from fewest to most votes" style="max-width:560px;" onerror="this.style.display='none'">
 
-  <h2>Next steps</h2>
-  <div class="placeholder">
-    <span class="tag">Add this month</span>
-    What would the next monthly update focus on — more data, a new model, better features, deployment?
-  </div>
+  <p>A natural question is whether a cleverer method could squeeze more out of the same facts. The project tried six different ways of turning film facts into predictions, from a simple weighing of clues to elaborate approaches that build hundreds of small rules, each one correcting the last. The answer was yes, up to a point. The simpler approaches placed between 53 and 57 percent of films in the right group, and three quite different ones, a straight-line analysis, a single set of yes-or-no questions, and a long series of one-question rules, all landed within half a percentage point of 57 percent. The two most flexible approaches, which build many small rule sets that can each weigh several facts together, reached 60 to 61 percent, an improvement of about three to four points that is too large to be chance. A likely reason is that the meaning of one fact often depends on another: the same running time or number of votes signals something different for a documentary than for a horror film. After that, extra effort stopped paying off. Once the rules were reasonably detailed, adjusting the settings moved results by about a point at most, and two separately built versions finished within a third of a point of each other. In plain terms, roughly 61 percent appears to be close to the most that these facts can deliver. The missing ingredients are the ones nobody can measure from a table of facts: the quality of the story, the performances, the direction, the emotional impact, and whether a film arrives at the right moment. This is a useful result in its own right, because it shows where effort is likely to pay off, in better ways of combining facts and in new kinds of information, and not in endless fine-tuning.</p>
+
+  <p>How wrong are the predictions when they are wrong? Mostly only a little. When a film was misplaced, it was usually put one level away from the right one, such as a medium film called low or a high film called medium. Genuine reversals, a low-rated film called high or the reverse, happened for fewer than one in ten of the low-rated and high-rated films under the best approaches, about 8.5 percent. The middle group is the hardest to recognize, with only about half of medium films placed correctly, which is natural for a group sandwiched between two others. The best approaches did better at the extremes, identifying about two thirds of low-rated films and nearly two thirds of high-rated ones. For a task such as screening, this is encouraging, since the facts rarely send a very good film to the bottom or a very poor one to the top. For a task such as deciding exactly where a particular film will land, they are still too blunt, because roughly four films in ten are placed in the wrong group. The best way to picture the facts is as a compass that points in roughly the right direction, not as a map that shows the exact destination.</p>
+  <img src="assets/conc-mistakes.png" alt="For films rated low, medium and high, the share placed correctly, one level off, and two levels off" style="max-width:680px;" onerror="this.style.display='none'">
+
+  <p>What should anyone do with these findings? For studios and funders, the facts are best used as a sanity check: a film whose profile resembles films that were well rated has a better-than-average starting position, but nothing is guaranteed, and since the facts explain only about a third of the differences, decisions about quality should rest mainly on the script, the cast, and the craft. A useful habit is to compare a new project with similar past films and ask whether its length, genre, and scale look typical of the ones that did well. For streaming services and rating websites, the lesson is that audiences rate kinds of film differently, so a single average hides real differences; comparing a film with others of its own kind, and showing how many people rated it, would make ratings far more meaningful. It would also remove the temptation to read a documentary's high score as proof that it is simply better than a thriller. For viewers, the practical advice is to read a rating in context: the same score means different things for a documentary and for a horror film, and a high score from many raters is a safer signal than the same score from a few, so checking how many people have rated a film is a quick way to judge how much weight an average deserves. For researchers, the clear next step is to add new kinds of information, such as the script, the track record of the cast and director, the budget, the marketing, and the words reviewers write. Those are the ingredients that the facts used here could not capture, and they are where the remaining two thirds of the story is most likely to be found.</p>
+
+  <p>Several limits should be kept in mind. The study covers films released since 1970 that had at least 100 ratings, 122,872 films in all, so very obscure films are not represented. The ratings come from people who chose to vote online, which is not the same as the opinion of the public at large. Whether a film is a sequel was judged from patterns in its title, which is only an approximation, and the facts used here say nothing about a film's budget, its cast, or its release date within the year. Qualities that audiences clearly care about but that are hard to measure, such as star power and the size of the marketing campaign, were not included at all. Every pattern reported here is an association found in this collection of films, not proof of cause, and ratings can keep changing as more people vote. The findings describe films up to the time the data were collected and may shift as tastes change. A different set of films or a different source of ratings could produce somewhat different numbers, although the broad picture would be expected to hold. The conclusions are therefore best read as a well-supported general picture and not as exact measurements. None of this changes the main message. Facts about a film say something real about how it will be received, and they do not say nearly enough to replace the judgment of the people who make, choose, and watch films.</p>
 </main>
 
-<footer>Updated September 2026 · Section 04 of 04</footer>
+
+<footer>Updated December 2026 · Section 11 of 11</footer>
 
 </body>
 </html>
