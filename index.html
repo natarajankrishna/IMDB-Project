@@ -20,6 +20,8 @@
       <a href="decision-trees.html">Decision Trees</a>
       <a href="regression.html">Regression</a>
       <a href="adaboost.html">AdaBoost</a>
+      <a href="gradient-boosting.html">GradientBoosting</a>
+      <a href="xgboost.html">XGBoost</a>
       <a href="conclusions.html">Conclusions</a>
     </div>
   </div>
@@ -27,7 +29,7 @@
 
 <main>
   <section class="hero">
-    <p class="eyebrow">A monthly-updated data science project</p>
+    <p class="eyebrow">A study of what shapes audience film ratings</p>
     <h1>What Makes a Film Resonate</h1>
     <p class="subtitle">Understanding the measurable and cultural factors behind how audiences rate movies.</p>
   </section>
@@ -39,149 +41,60 @@
   <section>
     <h2>Introduction</h2>
 
-    <p>Every year, thousands of feature films are released across theaters, streaming platforms, and festival
-    circuits, and each one is eventually reduced to a single number: an aggregate audience rating. On IMDb alone,
-    hundreds of thousands of votes are cast on any given popular title, blending into a weighted score that
-    shapes how a film is discovered, discussed, and remembered. Yet the path from a finished film to that number
-    is anything but simple. A movie's reception depends on a tangle of factors — genre conventions, runtime,
-    pacing, cast recognition, directorial reputation, marketing reach, cultural timing, and the shifting tastes
-    of the audiences who watch it. Some of these factors are structural and measurable, like runtime or release
-    year; others are far more subjective, like tone, originality, or emotional resonance. Understanding which of
-    these factors correlate with how audiences rate films, and how strongly, offers a window into something
-    broader than the film industry alone: how large groups of people collectively judge creative work. Audience
-    ratings are, in effect, a crowdsourced verdict on quality, and studying the patterns behind them reveals as
-    much about collective taste and behavior as it does about the films themselves. This makes the subject a rich
-    intersection of media studies, cultural analysis, and quantitative pattern-finding. Because rating platforms
-    increasingly influence what gets watched next — through recommendation algorithms, curated lists, and word of
-    mouth — the forces shaping a rating are not just descriptive of the past, but influential over what audiences
-    will encounter in the future. A deeper understanding of these dynamics has value well beyond entertainment
-    trivia; it touches on how information, popularity, and perceived quality circulate in a media-saturated world.</p>
+    <p>Every year, thousands of feature films are released across theaters, streaming platforms, and festival circuits, and each one is eventually reduced to a single number: an aggregate audience rating. On IMDb alone, hundreds of thousands of votes are cast on any given popular title, blending into a weighted score that shapes how a film is discovered, discussed, and remembered. Yet the path from a finished film to that number is anything but simple. A movie's reception depends on a tangle of factors — genre conventions, runtime, pacing, cast recognition, directorial reputation, marketing reach, cultural timing, and the shifting tastes of the audiences who watch it. Some of these factors are structural and measurable, like runtime or release year; others are far more subjective, like tone, originality, or emotional resonance. Understanding which of these factors correlate with how audiences rate films, and how strongly, offers a window into something broader than the film industry alone: how large groups of people collectively judge creative work. Audience ratings are, in effect, a crowdsourced verdict on quality, and studying the patterns behind them reveals as much about collective taste and behavior as it does about the films themselves. This makes the subject a rich meeting point of media studies, cultural analysis, and the careful study of numbers. Because rating platforms increasingly influence what gets watched next — through recommendation lists, curated collections, and word of mouth — the forces shaping a rating are not just descriptive of the past, but influential over what audiences will encounter in the future. A deeper understanding of these dynamics has value well beyond entertainment trivia; it touches on how information, popularity, and perceived quality circulate in a media-saturated world.</p>
 
-    <p>The stakes of understanding audience reception extend to a wide range of people and institutions. Film
-    studios and production companies use audience and critic reception to decide where to invest in sequels,
-    spin-offs, or entirely new projects, making the underlying drivers of reception a matter of real financial
-    consequence. Streaming platforms rely heavily on aggregate ratings to power recommendation engines that
-    determine what tens of millions of subscribers see first when they open an app, meaning that patterns in
-    rating behavior can quietly shape cultural consumption at scale. Marketing teams use early reception signals
-    to adjust release strategies, advertising spend, and awards-season campaigns. Independent and first-time
-    filmmakers, who lack the marketing budgets of major studios, are often more dependent on organic audience
-    reception to gain visibility, making an understanding of what drives ratings especially consequential for
-    them. Film critics and journalists interpret and sometimes challenge the crowd's verdict, creating a dialogue
-    between expert and popular opinion that has shifted considerably since the rise of user-review platforms.
-    Even everyday viewers, scrolling through a streaming catalog trying to decide what to watch next, are
-    directly affected by these dynamics, since the ratings and recommendations they see are downstream of the
-    same reception patterns. Prior research in this space has largely approached the topic from a commercial
-    angle, focusing on predicting box-office revenue from pre-release signals such as budget, star power, and
-    genre, or on sentiment analysis of written reviews to gauge critical reception. Other work, most notably
-    around the Netflix Prize competition in the mid-2000s, focused on predicting individual user preferences
-    rather than aggregate audience consensus. Comparatively less attention has been paid to the structural,
-    non-financial attributes of a film — such as runtime, genre combinations, release timing, and franchise
-    status — and how these connect to the eventual crowd-rated verdict a film receives, which is the gap this
-    project aims to explore.</p>
+    <p>The stakes of understanding audience reception extend to a wide range of people and institutions. Film studios and production companies use audience and critic reception to decide where to invest in sequels, spin-offs, or entirely new projects, making the underlying drivers of reception a matter of real financial consequence. Streaming platforms rely heavily on aggregate ratings to decide which recommendations appear and so determine what tens of millions of subscribers see first when they open an app, which means patterns in rating behavior can quietly shape what a whole culture watches. Marketing teams use early reception signals to adjust release strategies, advertising spend, and awards-season campaigns. Independent and first-time filmmakers, who lack the marketing budgets of major studios, are often more dependent on organic audience reception to gain visibility, making an understanding of what drives ratings especially consequential for them. Film critics and journalists interpret and sometimes challenge the crowd's verdict, creating a dialogue between expert and popular opinion that has shifted considerably since the rise of user-review platforms. Even everyday viewers, scrolling through a streaming catalog trying to decide what to watch next, are directly affected by these dynamics, since the ratings and recommendations they see are downstream of the same reception patterns. Prior research in this space has largely approached the topic from a commercial angle, focusing on predicting box-office revenue from pre-release signals such as budget, star power, and genre, or on the tone of written reviews to gauge critical reception. Other work, most notably around the Netflix Prize competition in the mid-2000s, focused on predicting individual user preferences rather than aggregate audience consensus. Comparatively less attention has been paid to the structural, non-financial attributes of a film — such as runtime, genre combinations, release timing, and franchise status — and how these connect to the eventual crowd-rated verdict a film receives, which is the gap this project aims to explore.</p>
 
     <img src="assets/intro-clapperboard.jpg" alt="Film production clapperboard" style="width:100%; border-radius:4px; margin: 8px 0 24px;" onerror="this.style.display='none'">
 
-    <p>Answering these questions requires moving past a single summary statistic and treating a film's
-    structural profile its runtime, genre mix, release timing, geographic reach, and the volume and
-    intensity of audience engagement it draws as a multi-dimensional signature rather than a handful of
-    disconnected numbers. Two complementary analytical approaches make this possible. Unsupervised
-    clustering can reveal whether films naturally group into distinct structural types, for instance,
-    long-runtime genre-blending releases with wide international distribution versus shorter, narrowly
-    genred films with more concentrated audiences, without ever being told in advance what those groups
-    should look like. Dimensionality reduction techniques, particularly Principal Component Analysis, can
-    then condense that multi-dimensional structural signature down to the handful of underlying patterns
-    that explain most of the variation between films, making it possible to visualize and reason about
-    relationships that would otherwise require tracking six or more numeric attributes simultaneously.
-    Applying these methods to structural, non-subjective attributes — deliberately setting aside plot,
-    dialogue, or critical commentary, tests whether measurable patterns in how a film is built and
-    distributed carry a detectable relationship to how audiences come to rate it, independent of anything
-    a critic or marketer might say about its quality. The Clustering and PCA sections of this project walk
-    through exactly that process: preparing the data these methods require, applying both techniques, and
-    reporting what patterns, if any, emerge from the numbers alone.</p>
+    <p>Answering these questions begins with seeing each film as a collection of facts rather than a single number: how long it runs, what kinds of story it tells, when it was released, how many countries it reached, how many people have rated it, and what rating it earned. More than a hundred thousand films, each described by the same handful of facts, make it possible to ask two basic questions before any attempt at prediction. The first is whether films naturally fall into a small number of recognizable types, such as long, widely released, heavily rated films on one side and shorter, narrowly released, lightly rated ones on the other, or whether they form one continuous spread with no clear boundaries. The second is how many separate patterns are really at work, since many of the facts tend to rise and fall together. Films that reach many countries, for example, usually attract many raters, so those two facts partly say the same thing. Sorting out this overlap shows which facts carry independent information and which merely repeat one another. It also guards against a common trap in studies of this kind, which is to count the same signal several times and mistake it for several different reasons. Looking only at structural facts, while deliberately setting aside plot, dialogue, and critical commentary, tests whether measurable patterns in how a film is built and distributed relate to how audiences rate it, independent of anything a critic or marketer might say about its quality. The answers shape everything that follows, because a picture with clear groups calls for different questions than a picture that is a smooth continuum. The sections after this one report what the numbers show on this point.</p>
 
-    <p>Description naturally leads to prediction. Clustering and dimensionality reduction show how films
-    differ from one another without reference to any outcome, while supervised learning asks a sharper
-    question: can those structural differences be used to forecast which side of a quality line a film
-    will land on? Framed this way, audience ratings become a classification problem. Given a film's
-    runtime, genre tags, release year, international reach, franchise status, and the volume of audience
-    engagement it draws, can a model sort it into a low, medium, or high rating tier more accurately than
-    chance? The answer matters to anyone who must decide which films to fund, promote, or recommend before
-    audience verdicts have fully settled, since even a modest edge in forecasting reception can shift how
-    attention and budget are allocated. Two families of supervised methods suit this question for
-    different reasons. Naïve Bayes treats each attribute as independent evidence and combines those pieces
-    of evidence probabilistically, a strategy that is fast, works with limited data, and often remains
-    competitive even when its independence assumption is only roughly true. Decision trees instead learn a
-    sequence of yes-or-no questions about a film's attributes, producing human-readable rules that show
-    not only what a model predicts but why, which is valuable when the goal is understanding rather than
-    prediction alone. Comparing the two reveals whether rating tiers are better captured by additive
-    probabilistic evidence or by branching rules that let attributes interact. Equally important is what
-    a weak result would mean: if neither method predicts rating tiers well, that is evidence that the
-    qualities audiences reward live largely in content, craft, and cultural moment, which numbers like
-    runtime and genre count cannot see. The Naïve Bayes and Decision Trees sections test these
-    possibilities directly, using labeled data divided into disjoint training and testing sets so that
-    accuracy reflects genuine predictive ability rather than memorization.</p>
+    <p>Description naturally leads to prediction. Knowing how films differ from one another is useful, but a sharper question is whether the basic facts about a film can forecast which level of rating it will reach: low, medium, or high. The answer matters to anyone who must decide which films to fund, promote, or recommend before audience verdicts have settled, because even a modest edge in forecasting reception can change where attention and money go. Several different strategies can be used for this task, and they differ in instructive ways. One weighs each fact as a separate clue and combines the clues into an overall judgment. Another follows a chain of yes-or-no questions, such as whether a film is a documentary or whether it runs longer than a certain length, and ends at a predicted level; its great advantage is that the reasoning can be read and checked by a person. Comparing the strategies shows whether ratings are better captured by adding up clues or by branching rules that let facts interact. Just as important is what a weak result would mean: if no strategy predicts well, that is evidence that the qualities audiences reward live mainly in content, craft, and cultural moment, which simple facts cannot see. To keep every comparison honest, the films used to teach a strategy are kept strictly apart from the films used to test it, so that a good score reflects genuine predictive ability and not memorization. The sections that follow apply these strategies one at a time.</p>
 
-    <p>Sorting films into tiers, however, throws information away. A film rated 6.4 and one rated 5.5 are
-    both labeled Medium, while a film rated 6.6 is labeled High despite being nearly identical to the 6.4
-    film. Regression restores that detail by predicting the rating itself as a number, and it offers
-    something classifiers do not provide as directly: coefficients that state, in plain units, how much a
-    film's predicted rating moves with each additional ten minutes of runtime, each doubling of audience
-    votes, or the presence of a particular genre. Its companion technique, logistic regression, turns the
-    same kind of weighted evidence into the probability that a film belongs to the top tier, which makes
-    uncertainty explicit instead of forcing a flat yes or no. A different idea drives boosting, the family of
-    methods that begins with AdaBoost. Rather than relying on one carefully constructed model, boosting
-    assembles hundreds of very simple ones, each trained to concentrate on the films its predecessors
-    misjudged, and combines them through a weighted vote. That is a demanding test for a target as noisy as
-    audience ratings, where no single structural rule is likely to separate films cleanly but many weak rules
-    together might. It also sharpens a pointed question about the limits of the data: if a patient sequence
-    of simple models extracts only a modest gain over a single tree, the remaining uncertainty is probably
-    a matter of information missing from the features rather than of modeling skill. Comparing regression
-    with Naïve Bayes, and AdaBoost with the decision trees, on identical training and testing films shows
-    which modeling ideas add real predictive value and which merely rearrange the same limited signal. The
-    Regression and AdaBoost sections apply these methods to the full set of structural attributes and report
-    how far each one can go.</p>
+    <p>Sorting films into levels throws information away. A film rated 6.4 and one rated 5.5 are both counted as medium, while a film rated 6.6 counts as high despite being nearly identical to the 6.4 film. Predicting the rating itself as a number restores that detail, and it offers something that level-sorting does not provide as directly: plain statements of how much a film's expected rating moves with each additional ten minutes of running time, each doubling of the number of people who rated it, or the presence of a particular genre. A companion approach turns the same kind of evidence into the probability that a film reaches the top level, which makes uncertainty explicit instead of forcing a flat yes or no. A different idea drives a final family of strategies, which assemble hundreds of very simple rules one after another, each built to correct the misjudgments of the ones before it, and combine them into a single prediction with built-in safeguards against over-fitting the past. Ratings are a demanding test for these strategies because they are noisy: no single rule is likely to separate films cleanly, but many small corrections together might. The comparison also sharpens a pointed question about the limits of the facts themselves. If patient, sophisticated strategies extract only a small gain over simple ones, the remaining uncertainty is probably a matter of information missing from the facts rather than a lack of skill in the method. Setting the strategies side by side on identical sets of films shows which ideas add real predictive value and which merely rearrange the same limited signal. The final sections apply each strategy and report how far it can go.</p>
+
+    <p>The information used here comes from the film database that IMDb shares freely for non-commercial use. After removing films with fewer than 100 ratings, productions that were not feature-length, and entries with missing facts, the study covers 122,872 films released from 1970 onward. For each film, the data record its running time, its genre tags, its release year, the number of regions in which it was released under a local title, its director, how many people rated it, and its average rating. The ratings come from people who chose to vote, so they describe the opinions of audiences who rate films online and not of the public at large. The DataPrep / EDA tab describes where the data came from and how it was prepared.</p>
   </section>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
   <section>
-    <h2>Research questions</h2>
-    <p class="dim">Ten questions this project aims to explore, using data drawn from the IMDb Non-Commercial
-    Datasets and the OMDb API (see the DataPrep/EDA tab for full source details).</p>
-    <ol style="padding-left: 22px; color: var(--text);">
-      <li>Do certain genres consistently receive higher or lower audience ratings than others across years?</li>
-      <li>Has the average IMDb rating of released films shifted meaningfully over the past several decades?</li>
-      <li>Is there a relationship between a film's runtime and the rating it receives from audiences?</li>
-      <li>Do films released during particular seasons or around major holidays tend to be rated differently
-        than those released at other times of year?</li>
-      <li>How does the number of votes a film receives relate to how extreme (very high or very low) its
-        rating tends to be?</li>
-      <li>Are sequels and franchise entries rated differently, on average, than standalone or original films?</li>
-      <li>Does a film's country of origin or primary language correlate with differences in its recorded
-        IMDb rating?</li>
-      <li>Does the breadth of a film's international release — how many countries or regions it was
-        distributed in — relate to how audiences rate it?</li>
-      <li>Is there a relationship between the number of genres tagged to a film and how audiences rate it?</li>
-      <li>Has the distribution of audience ratings changed since the rise of streaming platforms, compared to
-        the traditional theatrical era?</li>
-    </ol>
-  </section>
+    <h2>Q&amp;A</h2>
+    <p class="dim">Ten questions about what shapes a film's rating, each followed by what the data showed. Where
+    an answer rests on an approximate measure, the answer says so.</p>
+    <h3>Q1. Do certain genres consistently receive higher or lower audience ratings than others across years?</h3>
+    <p>Yes. Documentaries are rated highest, with an average of 7.00 (median 7.1), and horror films lowest, at 4.66 (median 4.7), against an overall average of 5.84. Dramas (6.08) and romances (5.96) sit above average, while thrillers (5.30), action films (5.49), mysteries (5.53), and fantasy films (5.57) sit below. The order is remarkably stable: in every decade since 1990 documentaries came first and horror films last, and the ranking of genres in one decade matches the next very closely (agreement scores of 0.91 to 0.97 out of 1). The gaps also survive an adjustment for audience size, running time, and release year, which leaves documentaries about 1.4 points above comparable films and horror films about 1.0 point below. A film with several tags counts under each one.</p>
 
-  <section>
-    <h2>What the data can support</h2>
-    <p>Two free, legitimate sources support this project. The <strong>IMDb Non-Commercial Datasets</strong>
-    (developer.imdb.com/non-commercial-datasets) provide bulk, official IMDb data — title metadata, genres,
-    runtime, release year, ratings, vote counts, regional title variants, and director credits — refreshed
-    daily and free for personal, non-commercial use. This alone supports questions 1, 2, 3, 5, 6 (heuristically),
-    8, 9, and 10. The <strong>OMDb API</strong> (omdbapi.com), a free-tier public API, is used to enrich a
-    sample of titles with fields the bulk datasets don't include — country, language, and full release
-    date — which supports questions 4 and 7. Together, these two sources cover all ten questions above at a
-    descriptive and correlational level. Full collection, cleaning, and exploratory analysis — including exact
-    endpoints, sample size, and methodology — are documented on the DataPrep/EDA tab.</p>
+    <h3>Q2. Has the average IMDb rating of released films shifted meaningfully over the past several decades?</h3>
+    <p>Only slightly. The average rating was 6.03 for films of the 1970s, 5.98 for the 1980s, 5.93 for the 1990s, 5.87 for the 2000s, 5.77 for the 2010s, and 5.79 for the 2020s so far, a fall of about a quarter of a point on a ten-point scale over five decades (the median slipped from 6.2 to 5.9). The steepest step is between the 2000s and the 2010s, at 0.10. Release year explains almost none of the variation between individual films (correlation −0.05), and the number of films in the study grows from 8,647 in the 1970s to 41,380 in the 2010s, so later decades simply contain many more films.</p>
+
+    <h3>Q3. Is there a relationship between a film's runtime and the rating it receives from audiences?</h3>
+    <p>Yes: longer films are rated higher on average. The average rating climbs from 5.40 for films of 80 to 89 minutes to 5.65 (90 to 99 minutes), 5.98 (100 to 109), 6.23 (110 to 119), 6.39 (120 to 139), and 6.46 for films of 140 minutes or more; films under 80 minutes are a partial exception at 5.71. Runtime is the numeric fact most closely tied to rating (correlation 0.22). With everything else held fixed, each extra ten minutes goes with about 0.11 more rating points. The link is modest, and it is an association and not a recipe: stretching a film would not raise its rating.</p>
+
+    <h3>Q4. Do directors with longer filmographies tend to make higher-rated films?</h3>
+    <p>Only very slightly. Among the 12,063 directors with at least three films in the study, those with 3 or 4 films average 5.87, those with 5 to 9 films average 5.88, and those with 10 or more films average 5.97, a difference of about a tenth of a point (correlation 0.03). Experience, as measured by the number of films, is a weak sign of acclaim. The most prolific director in the study has 98 films.</p>
+
+    <h3>Q5. How does the number of votes a film receives relate to its rating?</h3>
+    <p>Films with more votes tend to be rated higher, but the link is modest. The correlation between vote count and rating is 0.14. Holding the other facts fixed, each doubling of the number of votes goes with about 0.16 more rating points and multiplies the odds of reaching the top rating group by about 1.4. When films are grouped by similarity, the heavily voted group (typically about 11,700 votes) averaged 6.34, against 5.62 for the lightly voted group (about 400 votes), although those groups differ in other ways too. Votes are counted after release, so a large audience is partly a result of a film being liked.</p>
+
+    <h3>Q6. Are sequels and franchise entries rated differently, on average, than standalone or original films?</h3>
+    <p>Not by much, as far as can be told. Sequel and franchise status was judged from patterns in a film's title (numerals, &ldquo;Part 2,&rdquo; and similar), so this is an approximate measure. In every later analysis it did not rank among the most influential facts: it is absent from the ten largest effects in the straight-line and odds-based analyses, from the ten most important facts in XGBoost (one of the two most accurate methods), and from the questions asked by the decision trees. Once genre, audience size, and running time are taken into account, being a sequel adds little.</p>
+
+    <h3>Q7. Which facts about a film are the most useful for predicting how audiences will rate it?</h3>
+    <p>Genre tags above all. In XGBoost, one of the two most accurate methods, the documentary and horror tags alone account for about 69 percent of the weight placed on all the facts, followed by the drama tag (8 percent), the action and thriller tags (3 percent each), running time (3 percent), and vote count (2 percent). Other methods emphasize the same few facts in a slightly different order: the single decision trees ask about the documentary, drama, and horror tags, vote count, and runtime, and AdaBoost relies most on vote count, then the documentary tag, then runtime. Release year, the number of genre tags, the number of regions, and sequel status matter little.</p>
+
+    <h3>Q8. Does the breadth of a film's international release, meaning how many countries or regions it was distributed in, relate to how audiences rate it?</h3>
+    <p>Mostly through popularity. Widely released films tend to be heavily voted, and in a grouping of films by similarity the widely released group (about 29 regions on average, against 9) averaged 6.34 against 5.62, but that group also had far more votes and more genre tags. After allowing for those other facts, each extra region goes with a slightly lower predicted rating (about 0.01 points per region, or 0.1 for ten more regions), and the number of regions carries little weight in the tree-based methods. Breadth of release mostly mirrors popularity and adds little independent information about the rating.</p>
+
+    <h3>Q9. Is there a relationship between the number of genres tagged to a film and how audiences rate it?</h3>
+    <p>No. The correlation between the number of genre tags and rating is −0.01, which is effectively zero, and the number of tags carried little weight in the later analyses. The kind of genre matters far more than how many genres a film is tagged with.</p>
+
+    <h3>Q10. Has the distribution of audience ratings changed since the rise of streaming platforms, compared to the traditional theatrical era?</h3>
+    <p>Slightly. Taking 2015 as the dividing line, when streaming services' original films became mainstream, ratings have eased a little in recent decades: the average was 5.87 for the 2000s, 5.77 for the 2010s, and 5.79 for the 2020s, against 6.03 for the 1970s. After allowing for other facts, each decade goes with about 0.09 points lower predicted ratings. The change is small next to the 1.3-point spread of ratings, and the structural patterns of films (reach and popularity, length, and rating) look essentially the same on either side of 2015. The timing is clear; a cause is not established by these figures.</p>
   </section>
 </main>
 
-<footer>Updated September 2026 · Section 01 of 09</footer>
+<footer>Updated December 2026 · Section 01 of 11</footer>
 
 </body>
 </html>
