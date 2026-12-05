@@ -16,6 +16,12 @@
       <a href="eda.html">DataPrep / EDA</a>
       <a href="clustering.html">Clustering</a>
       <a href="pca.html" class="active">PCA</a>
+      <a href="naive-bayes.html">Naïve Bayes</a>
+      <a href="decision-trees.html">Decision Trees</a>
+      <a href="regression.html">Regression</a>
+      <a href="adaboost.html">AdaBoost</a>
+      <a href="gradient-boosting.html">GradientBoosting</a>
+      <a href="xgboost.html">XGBoost</a>
       <a href="conclusions.html">Conclusions</a>
     </div>
   </div>
@@ -40,7 +46,7 @@
   <p>At the mathematical core of PCA are <strong>eigenvalues and eigenvectors</strong> of the data's
   covariance matrix. Each eigenvector points in a direction through the data (a potential new axis), and
   its paired eigenvalue measures how much variance the data has along that direction. PCA simply finds the
-  eigenvectors with the largest eigenvalues, these become the principal components, i.e. the directions
+  eigenvectors with the largest eigenvalues — these become the principal components, i.e. the directions
   along which the data varies the most. A direction with a tiny eigenvalue contributes very little
   information and can often be dropped with minimal loss.</p>
 
@@ -51,7 +57,7 @@
   as the "curse of dimensionality"), correlated variables can make patterns harder to isolate, and many
   downstream methods become slower or less stable as the number of input variables grows. By condensing
   several correlated numeric attributes down to 2 or 3 principal components, PCA makes it possible to plot
-  and reason about relationships that would otherwise require tracking many variables simultaneously,
+  and reason about relationships that would otherwise require tracking many variables simultaneously —
   which is exactly the motivation for applying it here, given the six numeric movie attributes in use.</p>
 
   <img src="assets/pca-overview-eigenvectors.png" alt="Illustrative example of eigenvectors on a 2D dataset" style="width:48%; display:inline-block; margin-right:2%;" onerror="this.style.display='none'">
@@ -65,7 +71,7 @@
   <h2>(b) Data Prep</h2>
   <p>PCA requires the same kind of input as clustering: <strong>numeric, unlabeled data</strong>. Beyond
   that, PCA specifically requires the data to be <strong>standardized</strong> (centered to zero mean, scaled
-  to unit variance) before use, because PCA identifies directions of maximum variance, a feature measured
+  to unit variance) before use — because PCA identifies directions of maximum variance, a feature measured
   on a much larger numeric scale (like raw vote counts, which range into the millions) would otherwise
   dominate the components purely due to its units, not because it's actually more informative. The exact
   same six-feature set used for clustering is reused here: <code>averageRating</code>,
@@ -118,23 +124,25 @@ loadings = pca.components_.T * (pca.explained_variance_ ** 0.5)  # for the biplo
 
   <h3>Biplot — how the original variables relate to PC1 and PC2</h3>
   <img src="assets/pca-biplot.png" alt="PCA biplot showing movies projected onto PC1/PC2 with variable loading vectors" onerror="this.style.display='none'">
-  <div class="placeholder">
-    <span class="tag">Reading: </span>
-    For each pair of arrows: if two point in nearly the same direction, those
-    variables tend to increase together across films in your dataset; if two point in opposite directions,
-    higher values of one tend to come with lower values of the other; if two are roughly perpendicular,
-    they vary independently. Longer arrows mean that variable contributes more strongly to PC1/PC2
-    specifically (a variable could still matter a lot overall while having a short arrow here, if its main
-    influence falls on PC3–PC6 instead). Average rating and runtime are in same direction. 
-  </div>
+  <p>The loadings behind the arrows give the exact relationships. <strong>PC1</strong> (35.3% of the variance) is
+  dominated by vote count (0.91) and number of international regions (0.87), with a smaller contribution from the
+  number of genre tags (0.53); runtime (0.38) and rating (0.34) point the same way, while release year is nearly
+  absent (−0.07). Vote count and regions point in almost the same direction in the biplot, which means films that
+  are widely released tend also to be heavily rated. PC1 can be read as a <em>reach and popularity</em> axis.</p>
+  <p><strong>PC2</strong> (18.7%) is driven by average rating (0.74) and runtime (0.62), with number of genres
+  (−0.35) and regions (−0.24) pointing the opposite way, so it contrasts <em>long, well-rated films</em> with
+  shorter, lower-rated ones. Release year barely appears on either axis; it loads almost entirely (0.97) on the
+  third component, which is why its arrow is short in this view. The rating arrow points more along PC2 than PC1,
+  so rating is tied more closely to the second axis (alongside runtime) than to the reach-and-popularity axis.</p>
 
   <h3>PC1/PC2 scatter, colored by era</h3>
   <img src="assets/pca-scatter-by-era.png" alt="Movies plotted on PC1 and PC2, colored by theatrical versus streaming era" onerror="this.style.display='none'">
-  <div class="placeholder">
-    <span class="tag">Reading: </span>
-    The two era colors separate into visibly different mostly overlap. Given startYear is one of the 6 input features, some separation is expected
-    by construction, the more informative is the separation follows cuts diagonally across both PC1 and PC2.
-  </div>
+  <p>The two eras overlap almost completely in the PC1/PC2 plane. Streaming-era films average −0.11 on PC1 and
+  0.02 on PC2, and theatrical-era films 0.08 and −0.02, differences of about a tenth of a standard deviation
+  (spreads are 1.4 to 1.5 on PC1 and about 1.0 to 1.1 on PC2). This is expected from the loadings: release year,
+  the variable that defines the era, contributes almost nothing to PC1 or PC2 and sits almost entirely on PC3.
+  Era is therefore not visible in this view, and the distribution of films along these two axes (reach and popularity on one, runtime together with rating on
+  the other) is much the same before and after 2015.</p>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
@@ -152,13 +160,13 @@ loadings = pca.components_.T * (pca.explained_variance_ ** 0.5)  # for the biplo
   a film is built and distributed and how audiences rate it will probably emerge from combinations of
   attributes, which is exactly the situation where later modeling methods have something to add beyond
   simple descriptive comparisons.</p>
-  <div class="placeholder">
-    <span class="tag">final</span>
-    results
-  </div>
+  <p>In plain terms, the first component is about <em>how far a film travels</em>: widely released, heavily rated,
+  multi-genre films at one end and narrowly released, lightly rated ones at the other. The second is about
+  <em>how long and how well regarded</em> a film is: longer films with higher ratings versus shorter, lower-rated
+  ones. A third, almost entirely release year, is separate from both.</p>
 </main>
 
-<footer>Updated September 2026 · Section 04 of 05</footer>
+<footer>Updated December 2026 · Section 04 of 11</footer>
 
 </body>
 </html>
