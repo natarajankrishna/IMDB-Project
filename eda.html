@@ -16,6 +16,12 @@
       <a href="eda.html" class="active">DataPrep / EDA</a>
       <a href="clustering.html">Clustering</a>
       <a href="pca.html">PCA</a>
+      <a href="naive-bayes.html">Naïve Bayes</a>
+      <a href="decision-trees.html">Decision Trees</a>
+      <a href="regression.html">Regression</a>
+      <a href="adaboost.html">AdaBoost</a>
+      <a href="gradient-boosting.html">GradientBoosting</a>
+      <a href="xgboost.html">XGBoost</a>
       <a href="conclusions.html">Conclusions</a>
     </div>
   </div>
@@ -25,17 +31,14 @@
   <p class="eyebrow">Section 02</p>
   <h1>Data Preparation &amp; EDA</h1>
   <p class="subtitle">Where the data came from, how it was cleaned, and what the first exploratory look
-  reveals, before any modeling begins.</p>
+  reveals — before any modeling begins.</p>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
   <!-- ============================================================ -->
   <h2>Data sources</h2>
 
-  <p>Two free, publicly available sources were used. The official IMDb API was considered first but ruled
-  out; it is an enterprise product distributed exclusively through AWS Data Exchange, with entry pricing
-  around $150,000/year, and there is no free public tier. The two sources below are the legitimate free
-  alternatives used instead.</p>
+  <p>The data comes from the free IMDb Non-Commercial Datasets. The official IMDb API was considered first but ruled out — it is an enterprise product distributed exclusively through AWS Data Exchange, with entry pricing around $150,000/year, and there is no free public tier — so the free official datasets were used instead. The pipeline also includes an optional enrichment step that uses the OMDb API, described below.</p>
 
   <h3>1. IMDb Non-Commercial Datasets</h3>
   <p>Official IMDb data, free for personal and non-commercial use, refreshed daily.</p>
@@ -56,16 +59,14 @@
     <a href="https://datasets.imdbws.com/name.basics.tsv.gz" target="_blank">name.basics.tsv.gz</a>
   </p>
 
-  <h3>2. OMDb API</h3>
-  <p>Used to enrich a sample of titles with fields the bulk datasets don't include: country, language,
-  and full release date.</p>
+  <h3>2. OMDb API (optional enrichment step)</h3> <p>The pipeline includes an optional step that can add country, language, and full release date for a sample of titles through the OMDb API, using the IMDb title identifier as the lookup key. It needs a free API key and is skipped when none is set. The analyses on this site use the fields available in the IMDb datasets above.</p>
   <table>
     <thead><tr><th>Field</th><th>Value</th></tr></thead>
     <tbody>
       <tr><td>Website</td><td><a href="https://www.omdbapi.com/" target="_blank">omdbapi.com</a></td></tr>
       <tr><td>Core endpoint</td><td><code>https://www.omdbapi.com/</code></td></tr>
       <tr><td>Example GET request</td><td><code>https://www.omdbapi.com/?i=tt0111161&amp;apikey=YOUR_KEY</code></td></tr>
-      <tr><td>License / tier</td><td>Free tier -> 1,000 requests/day, non-commercial use</td></tr>
+      <tr><td>License / tier</td><td>Free tier — 1,000 requests/day, non-commercial use</td></tr>
     </tbody>
   </table>
 
@@ -87,41 +88,38 @@ movies = movies[movies["startYear"] >= 1970]
 # Merged with ratings on the shared IMDb title ID
 raw_df = basics.merge(ratings, on="tconst", how="inner")
 
-# Example OMDb enrichment call — tconst IS the IMDb ID, so no title-matching needed
+# Optional OMDb enrichment call — tconst IS the IMDb ID, so no title-matching needed
 resp = requests.get("https://www.omdbapi.com/", params={"i": tconst, "apikey": API_KEY})
 </code></pre>
 
   <p>From the raw merge, rows missing runtime, year, or genre were dropped, titles with fewer than 100
   votes were excluded (to stop obscure titles with a handful of votes distorting averages), and runtimes
   outside a 40–300 minute range were dropped as likely data errors or non-feature content. Because the
-  full cleaned catalog still ran into the hundreds of thousands of rows, more than a standard notebook
+  full cleaned catalog still ran into the hundreds of thousands of rows — more than a standard notebook
   environment can comfortably hold in memory alongside the subsequent full-file scans of title.akas and
-  name.basics; the pipeline supports reducing the cleaned dataset to a stratified random sample (drawn
+  name.basics — the pipeline supports reducing the cleaned dataset to a stratified random sample (drawn
   evenly across each decade from 1970 onward) via a configurable <code>SAMPLE_LIMIT</code>, specifically to
   keep memory-constrained environments stable. For this run, that limit was raised, and the full cleaned
   dataset of 122,872 movies was used directly.</p>
 
-  <p>The final cleaned dataset contains <strong>122,872 movies</strong> -> larger than the original 30,000
+  <p>The final cleaned dataset contains <strong>122,872 movies</strong> — larger than the original 30,000
   sample limit, since <code>SAMPLE_LIMIT</code> was raised (or disabled) for this run to work with more
   data. This is the row count later used as the base for the Clustering and PCA tabs' feature set.</p>
-  <div class="placeholder">
-    <span class="tag">Total rows</span>
-    Rows in the raw merged dataset (before cleaning), for comparison against the
-    122,872 figure above.
-  </div>
+  <p>The raw merged table (movies released since 1970 that have a rating) held <strong>343,863</strong>
+  films. After cleaning, <strong>122,872</strong> remained, about 36% of the raw rows.</p>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
   <!-- ============================================================ -->
   <h2>Raw data vs. cleaned data</h2>
-  <p>A small sample of rows, shown before and after cleaning, not the full dataset.</p>
+  <p>A small sample of rows, shown before and after cleaning — not the full dataset.</p>
 
   <h3>Before cleaning</h3>
   <div class="placeholder" style="padding: 8px;">
     <img src="assets/raw_data_sample.png" alt="Sample of raw merged IMDb data before cleaning" onerror="this.parentElement.querySelector('.tag')?.remove(); this.insertAdjacentHTML('afterbegin', '<span class=&quot;tag&quot;>Missing — add assets/raw_data_sample.png</span>')">
   </div>
   <p class="dim">Raw rows still carry IMDb's <code>\N</code> null marker, string-typed years, and
-  comma-packed genre strings, nothing has been cast to a usable type yet.</p>
+  comma-packed genre strings — nothing has been cast to a usable type yet.</p>
 
   <h3>After cleaning</h3>
   <div class="placeholder" style="padding: 8px;">
@@ -129,79 +127,114 @@ resp = requests.get("https://www.omdbapi.com/", params={"i": tconst, "apikey": A
   </div>
   <p class="dim">Nulls resolved, year/runtime cast to numeric, and three engineered columns added:
   <code>num_genres</code> (count of tagged genres), <code>is_franchise_heuristic</code> (title-pattern
-  based sequel/franchise flag, approximate, not ground truth), and <code>era</code> (theatrical vs.
+  based sequel/franchise flag — approximate, not ground truth), and <code>era</code> (theatrical vs.
   streaming, split at 2015).</p>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
   <!-- ============================================================ -->
   <h2>Exploratory visualizations</h2>
-  <p class="dim">Fourteen visualizations in total: ten map directly to the research questions from the
-  Introduction, four are cross-cutting or supporting context.</p>
+  <p class="dim">Twelve visualizations in total: ten map directly to the research questions from the Introduction, and two (the rating distribution and the missing-data chart) give supporting context.</p>
 
   <h3>Overall rating distribution</h3>
   <img src="assets/eda-ratings-distribution.png" alt="Histogram of average IMDb ratings" onerror="this.style.display='none'">
-  <div class="placeholder"><span class="tag">Reading</span> The distribution is left skewed. Bulk of the data sits at the average rating of 7. </div>
+  <p>The distribution has a single peak and leans toward the low end. The average rating is 5.84 and the median
+  6.0, with a standard deviation of 1.31 and a skewness of −0.51, which means the tail of low ratings is longer than
+  the tail of high ones. Most films sit between 5 and 7: 24.6% fall in the 5 to 5.9 band and 31.8% in the 6 to 6.9
+  band, together 56%. Very high ratings are rare (17.1% between 7 and 7.9, and only 3.0% at 8 or above), while 9.5%
+  of films are rated below 4. The most common single rating value is 6.4.</p>
 
   <h3>Q1 — Rating by genre</h3>
   <img src="assets/eda-genre-boxplot.png" alt="Boxplot of rating by genre" onerror="this.style.display='none'">
-  <div class="placeholder"><span class="tag">Reading: </span> Horror and Documentry genres skew more. Horror genre with unusually wide spread</div>
+  <p>Genre separates films more than almost anything else in the data. Documentaries have the highest median
+  rating (7.1) and Horror the lowest (4.7), a gap of 2.4 points. Drama (6.2) and Romance (6.1) sit above the overall
+  median of 6.0, Crime matches it, and Thriller (5.3) and Action (5.6) sit well below. A film with several genre tags
+  is counted once under each, so the groups overlap.</p>
 
   <h3>Q2 — Mean rating by release year</h3>
   <img src="assets/eda-rating-by-year.png" alt="Line chart of mean rating by release year" onerror="this.style.display='none'">
-  <div class="placeholder"><span class="tag">Reading: </span> The average rating decreases till 2020 and there is a steep increase. 2020 act as an inflection point. </div>
+  <p>Mean rating has drifted downward slowly: 6.03 for films of the 1970s, 5.98 in the 1980s, 5.93 in the 1990s,
+  5.87 in the 2000s, and 5.77 in the 2010s, a fall of about a quarter of a point over four decades (the median slipped
+  from 6.2 to 6.0). The decline is gentle (the rank correlation between release year and rating is only −0.05). The
+  largest single step is between the 2000s and the 2010s (−0.10), and the 2020s so far, an incomplete decade,
+  average 5.79 and show no further fall.</p>
 
   <h3>Q3 — Runtime vs. rating</h3>
   <img src="assets/eda-runtime-vs-rating.png" alt="Scatter plot of runtime versus rating" onerror="this.style.display='none'">
-  <div class="placeholder"><span class="tag">Reading: </span>The trend line slope upwards and there is much scatter around the 100 mins timing. </div>
+  <p>The trend line slopes upward, and runtime is the numeric fact most strongly related to rating (correlation 0.22;
+  rank correlation 0.24). Average rating rises from 5.40 for films of 80 to 89 minutes to 5.65 (90 to 99), 5.98
+  (100 to 109), 6.23 (110 to 119), 6.39 (120 to 139), and 6.46 for films of 140 minutes or more. Films under 80 minutes
+  are an exception, averaging 5.71, above the 80 to 89 group. A correlation of 0.22 is modest, so the scatter around the
+  line is wide.</p>
 
-  <h3>Q4 — Rating by release month</h3>
-  <img src="assets/eda-rating-by-month.png" alt="Bar chart of mean rating by release month" onerror="this.style.display='none'">
-  <p class="dim">Based on the OMDb-enriched sample only — the bulk IMDb datasets only record release
-  <em>year</em>, not month.</p>
-  <div class="placeholder"><span class="tag">Reading: </span>The months from may to june stand out. It is maybe due to summer-blockbuster timing. </div>
+  <h3>Q4 — Director filmography size vs. rating</h3>
+  <img src="assets/eda-director-filmography.png" alt="Scatter plot of director filmography size versus mean rating" onerror="this.style.display='none'">
+  <p class="dim">Limited to directors with at least 3 films in the dataset.</p>
+  <p>12,063 directors have at least three films in the dataset, and the most prolific has 98. A longer filmography
+  goes with only a slightly higher average rating (rank correlation 0.03): directors with 3 to 4 films average 5.87,
+  those with 5 to 9 films 5.88, and those with 10 or more films 5.97, a difference of about 0.1 points. Experience,
+  measured by number of films, is therefore a weak sign of acclaim.</p>
 
   <h3>Q5 — Vote count vs. rating</h3>
   <img src="assets/eda-votes-vs-rating.png" alt="Scatter plot of vote count versus rating on a log scale" onerror="this.style.display='none'">
-  <div class="placeholder"><span class="tag">Reading: </span> Low-vote titles show more extreme ratings than high-vote titles. The spread narrow as votes increase. </div>
+  <p>More votes go with higher ratings, but only modestly. The correlation between vote count and rating is 0.14
+  (the chart uses a log scale because vote counts run from 100 to over 3 million). Allowing for the other facts, each
+  doubling of a film's votes goes with a rise of about 0.16 rating points. In the clustering analysis, the group of
+  heavily voted films (typically about 11,700 votes) averaged a rating of 6.34, against 5.62 for the group of lightly
+  voted ones (about 400 votes), although those groups also differ in release reach and genre count. Votes are counted
+  after release, so a large audience is partly a result of a film being liked.</p>
 
   <h3>Q6 — Franchise vs. standalone films</h3>
   <img src="assets/eda-franchise-violin.png" alt="Violin plot comparing franchise and standalone film ratings" onerror="this.style.display='none'">
   <p class="dim">Franchise status here is a title-pattern heuristic (roman numerals, "Part 2", "Chapter
   II", etc.) — not verified against an actual franchise/collection database, so treat this as
   approximate.</p>
-  <div class="placeholder"><span class="tag">Reading: </span>There is no much difference in the two distributions' shape or center. </div>
+  <p>The plot sets films whose titles look like sequels or numbered entries beside all other films. The later
+  analyses add context: this flag did not appear among the most influential facts in any of them. It is absent from the
+  ten largest effects in the straight-line and odds-based analyses, from the ten most important features in XGBoost (one of the two most accurate methods), from the leading features of AdaBoost, and from the questions asked by the decision trees.
+  Once genre, audience size, and runtime are taken into account, sequel status adds little. Because the flag is judged
+  from title patterns only, this is an approximate finding.</p>
 
-  <h3>Q7 — Rating by country of origin</h3>
-  <img src="assets/eda-country-bar.png" alt="Bar chart of mean rating by country of origin" onerror="this.style.display='none'">
-  <p class="dim">Based on the OMDb-enriched sample, top 10 most frequent countries.</p>
-  <div class="placeholder"><span class="tag">Reading: </span> US ranks highest. The sample size per country may affect this rating.</div>
+  <h3>Q7 — Which numeric facts are most closely tied to rating?</h3>
+  <img src="assets/eda-correlations.png" alt="Correlation heatmap of numeric features" onerror="this.style.display='none'">
+  <p>Every relationship is weak. Rating correlates most with runtime (0.22) and then with vote count (0.14); release
+  year (−0.06) and number of genres (−0.01) are close to zero. Vote count, runtime, and genre count are slightly related
+  to one another (0.11 to 0.12). No pair exceeds 0.22, so none of these five numbers is a near-copy of another, and no
+  single numeric fact comes close to explaining rating on its own. Genre tags, which are not part of this numeric map,
+  turn out to matter more than any of these numbers (see Q1 and the later analyses).</p>
 
   <h3>Q8 — International release breadth vs. rating</h3>
   <img src="assets/eda-international-releases.png" alt="Scatter plot of international release breadth versus rating" onerror="this.style.display='none'">
-  <div class="placeholder"><span class="tag">Reading: </span>More widely-released films rated higher</div>
+  <p>The scatter relates the number of regions in which a film was released under a local title to its rating.
+  Widely released films tend to be heavily voted: in the clustering analysis, the widely released group (about 29
+  regions on average, against 9) had an average rating of 6.34 against 5.62, but that group also had far more votes
+  and more genre tags. After allowing for those other facts, each extra region goes with a slightly lower predicted
+  rating (about −0.01 points per region, or −0.1 for ten more regions), and region count carries little weight in the
+  tree-based methods. Breadth of release therefore mostly mirrors popularity and adds little independent information
+  about the rating.</p>
 
   <h3>Q9 — Number of genres tagged vs. rating</h3>
   <img src="assets/eda-genre-count-bar.png" alt="Bar chart of mean rating by number of genres tagged" onerror="this.style.display='none'">
-  <div class="placeholder"><span class="tag">Reading: </span>The films with more genre tags don't have any effect on ratings. </div>
+  <p>There is no visible relationship. The correlation between the number of genre tags and rating is −0.01,
+  effectively zero, and the number of tags carried little weight in the later analyses (eighth among the ten most
+  important features in XGBoost, at 0.016, and negligible in the decision trees). The kind of genre
+  matters far more than how many genres a film is tagged with.</p>
 
   <h3>Q10 — Theatrical era vs. streaming era</h3>
   <img src="assets/eda-era-boxplot.png" alt="Boxplot comparing theatrical era and streaming era ratings" onerror="this.style.display='none'">
   <p class="dim">Split at 2015, chosen as the point streaming platforms' original content became mainstream.</p>
-  <div class="placeholder"><span class="tag">Reading: </span> No visible shift in the median or spread between the two eras. </div>
-
-  <h3>Cross-cutting — Feature correlation heatmap</h3>
-  <img src="assets/eda-correlations.png" alt="Correlation heatmap of numeric features" onerror="this.style.display='none'">
-  <div class="placeholder"><span class="tag">Reading: </span>Average rating and runtime has more correlation. Runtime minutes feature is positivly correlated with all features. </div>
+  <p>Ratings have eased slightly in recent decades. The average was 5.87 for films of the 2000s, 5.77 for the 2010s,
+  and 5.79 for the 2020s so far, against 6.03 for the 1970s. Allowing for the other facts, each decade goes with about
+  0.09 points lower predicted ratings. The shift is small next to the 1.3-point spread of ratings, and the structural
+  patterns of films (reach and popularity, runtime, and rating) overlap almost completely on either side of 2015.</p>
 
   <h3>Cross-cutting — Missing data (pre-cleaning)</h3>
   <img src="assets/eda-missing-data.png" alt="Bar chart of missing values per column in the raw data" onerror="this.style.display='none'">
-  <div class="placeholder"><span class="tag">Reading: </span>Runtime minutes had the most missing values in the raw data. </div>
-
-  <h3>Bonus — Director filmography size vs. mean rating</h3>
-  <img src="assets/eda-director-filmography.png" alt="Scatter plot of director filmography size versus mean rating" onerror="this.style.display='none'">
-  <p class="dim">Limited to directors with at least 3 films in the sampled dataset.</p>
-  <div class="placeholder"><span class="tag">Reading: </span> Directors with larger filmographies in the sample has higher cluster at a particular rating level. </div>
+  <p>Of the 343,863 raw films, runtime was missing for 29,252 (8.5%) and genres for 11,454 (3.3%), while only 36
+  lacked a release year and 2 lacked a title. The gaps are therefore concentrated in the descriptive fields
+  (runtime and genre) and not in the identifiers or ratings. Rows missing runtime or genre were dropped during
+  cleaning, along with films with fewer than 100 votes and films with a runtime outside 40 to 300 minutes, leaving
+  122,872.</p>
 
   <div class="reel-divider"><span><i></i><i></i><i></i></span></div>
 
@@ -212,25 +245,25 @@ resp = requests.get("https://www.omdbapi.com/", params={"i": tconst, "apikey": A
       <tr><th>Feature</th><th class="num">Mean</th><th class="num">Std</th><th class="num">Min</th><th class="num">Max</th></tr>
     </thead>
     <tbody>
-      <tr><td>Average rating</td><td class="num">5.841834592095839</td><td class="num">1.313725124241618</td><td class="num">1</td><td class="num">10</td></tr>
-      <tr><td>Number of votes</td><td class="num">9961.879370401719</td><td class="num">63206.26859966402</td><td class="num">100</td><td class="num">3238362</td></tr>
-      <tr><td>Runtime (min)</td><td class="num">100.82044729474575</td><td class="num">21.534411106465434</td><td class="num">40</td><td class="num">300</td></tr>
-      <tr><td>Release year</td><td class="num">2007.7472898626213</td><td class="num">14.637269032482083</td><td class="num">1970</td><td class="num">2026</td></tr>
-      <tr><td>Number of genres</td><td class="num">2.0066980272153137</td><td class="num">0.8307921841198117</td><td class="num">1</td><td class="num">3</td></tr>
+      <tr><td>Average rating</td><td class="num">5.84</td><td class="num">1.31</td><td class="num">1.0</td><td class="num">10.0</td></tr>
+      <tr><td>Number of votes</td><td class="num">9,962</td><td class="num">63,206</td><td class="num">100</td><td class="num">3,238,362</td></tr>
+      <tr><td>Runtime (min)</td><td class="num">100.8</td><td class="num">21.5</td><td class="num">40</td><td class="num">300</td></tr>
+      <tr><td>Release year</td><td class="num">2007.8</td><td class="num">14.6</td><td class="num">1970</td><td class="num">2026</td></tr>
+      <tr><td>Number of genres</td><td class="num">2.01</td><td class="num">0.83</td><td class="num">1</td><td class="num">3</td></tr>
     </tbody>
   </table>
-  <p class="dim">Output from <code>statistics summary</code> output file.</p>
+  <p class="dim">Values are computed from the cleaned dataset (122,872 films).</p>
 
   <h2>Data &amp; code availability</h2>
-  <p>The full raw and cleaned datasets, the OMDb-enriched sample, and the supporting akas/director lookups
-  are kept as local working files rather than published to this repository, both because IMDb's
+  <p>The full raw and cleaned datasets and the supporting akas/director lookups
+  are kept as local working files rather than published to this repository — both because IMDb's
   non-commercial license restricts redistribution of its data, and because the files are too large for a
   standard GitHub repository. The complete collection-and-cleaning script is available in this project's
   <code>scripts/</code> folder for full reproducibility.</p>
 
 </main>
 
-<footer>Updated September 2026 · Section 02 of 05</footer>
+<footer>Updated December 2026 · Section 02 of 11</footer>
 
 </body>
 </html>
